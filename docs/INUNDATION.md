@@ -107,18 +107,26 @@ Karte rechnet je Zelle (`pondFn` in `OverhakenMap.tsx`), wann Wasser **steht**:
 
 * Versickerung seit dem ersten Kontakt (Philip):
   `I(t) = S·√t + kf·t`, Sorptivität `S = √(2·kf·ψ·n)` (Green-Ampt).
-  Gezählt wird nur Zeit mit Verbindung zum Strom.
+  Gezählt wird nur Zeit mit Verbindung zum Strom (zwischen Stützpunkten
+  linear). Der Zeitpunkt, ab dem Wasser steht, wird innerhalb des
+  Messintervalls interpoliert (Bisektion), nicht auf Stützpunkte gerundet.
 * Speicher: `n · min(Gelände − Grundwasser, 2 m)`. Das Grundwasser folgt der
   Elbe gedämpft: mittlerer Wasserstand der 3 Tage vor dem ersten Kontakt
   (`SOIL_GW_DAYS`). Im Sand ist die Tide nach wenigen Metern weggedämpft,
-  mehrtägiger Windstau nicht.
+  mehrtägiger Windstau nicht. Fehlen in diesem Fenster Messwerte (Lücke), gilt
+  der letzte Wert vor dem Kontakt.
 * Wasser steht, sobald die Tiefe `min(I(t), Speicher)` erreicht, also sobald
   der Anstieg schneller ist als die Versickerung. Danach speist die Elbe nach,
   die Tiefe ist wieder die der Badewanne.
 * Erreicht das Wasser eine Zelle nur kurz und flach, versickert alles. Die
-  Zelle bleibt an der Oberfläche trocken, der Hover zeigt „Wasser versickert
-  im Boden“. Gebäude gelten erst als erreicht, wenn dort Wasser steht.
+  Zelle bleibt an der Oberfläche trocken. Gebäude gelten erst als erreicht, wenn dort Wasser steht.
 * Zellen, die schon am Anfang der Kurve nass sind, gelten als gesättigt.
+* **Szenarien** (Top-Sturmfluten, Stufen) haben nur ~3 Tage Kurve. Reicht sie
+  für das Grundwasser-Fenster nicht, gilt das Mittel ihres ersten Tages; das
+  ist schon leicht vom Windstau angehoben, der Speicher also eher zu klein und
+  der Effekt eher unterschätzt.
+* Der Hover zeigt „Wasser versickert im Boden“ nur, solange der Strom die
+  Zelle noch erreicht. Danach heißt es wieder „trocken“.
 
 **Wirkung:** Auf dem steigenden Ast steigt eine Sturmflut mit 30–80 cm/h
 schneller, als der Boden versickert (~13 cm/h). Dort steht das Wasser fast

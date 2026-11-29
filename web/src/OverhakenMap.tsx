@@ -212,19 +212,28 @@ function infiltratedCm(s: Soil, hrs: number): number {
 }
 
 // Zeitpunkt (ms), ab dem auf einer Zelle (Ueberlaufhoehe `spill`, Gelaende `z`,
-// cm NHN) Wasser steht; Infinity = nie (erreicht oder ganz versickert).
+// cm NHN) Wasser steht; Infinity = nie (nicht erreicht oder ganz versickert).
 // Ohne Boden: sobald der Wasserstand die Ueberlaufhoehe erreicht. Mit Boden
 // schluckt der Porenraum ueber dem Grundwasser erst Wasser: Es steht, sobald die
 // Tiefe die bisherige Versickerung (hoechstens den Porenraum) uebersteigt, also
 // sobald das Wasser schneller steigt, als der Boden versickert. Gezaehlt wird
-// nur Zeit mit Verbindung zum Strom. Grundwasser = mittlerer Wasserstand der
-// `gw_days` Tage vor dem ersten Kontakt (folgt der Elbe gedaempft). Zellen, die
-// schon zu Beginn der Reihe nass sind, gelten als gesaettigt. Je (spill, z)
-// gecacht; haengt nur von der Kurve ab, nicht vom Zeitpunkt.
+// nur Zeit mit Verbindung zum Strom; zwischen Stuetzpunkten linear, der
+// Zeitpunkt wird im Intervall per Bisektion bestimmt. Grundwasser = mittlerer
+// Wasserstand der `gw_days` Tage vor dem ersten Kontakt (folgt der Elbe
+// gedaempft); ist die Kurve dafuer zu kurz (Szenarien, ~3 Tage), das Mittel
+// ihres ersten Tages. Zellen, die schon am Anfang der Kurve nass sind, gelten
+// als gesaettigt. Haengt nur von der Kurve ab, nicht vom Zeitpunkt; ganzzahlige
+// Zellwerte werden je (spill, z) gecacht.
 function pondFn(L: Level, soil: Soil | null) {
   const n = L.t.length;
   const pre = [0];
   for (const x of L.v) pre.push(pre[pre.length - 1] + x);
+  // sufMax[k] = max(v[k..n-1]), nicht steigend: hoechster kuenftiger Stand.
+  const sufMax = new Array<number>(n);
+  for (let k = n - 1, m = -Infinity; k >= 0; k--) {
+    m = Math.max(m, L.v[k]);
+    sufMax[k] = m;
+  }
   const firstAtLeast = (arr: number[], x: number) => {
     let lo = 0;
     let hi = arr.length;
@@ -235,42 +244,75 @@ function pondFn(L: Level, soil: Soil | null) {
     }
     return lo;
   };
+  const day1 = Math.max(firstAtLeast(L.t, L.t[0] + 864e5), 1);
+  const baseGw = pre[day1] / day1;
+
+  const compute = (spill: number, z: number): number => {
+    const i = firstAtLeast(L.runMax, spill);
+    if (i >= n) return Infinity;
+    // runMax[i-1] < spill <= v[i] -> Kreuzung linear interpolieren
+    const reach =
+      i > 0
+        ? L.t[i - 1] + ((spill - L.v[i - 1]) / (L.v[i] - L.v[i - 1])) * (L.t[i] - L.t[i - 1])
+        : L.t[0];
+    if (!soil || i === 0) return reach;
+    const from = reach - soil.gw_days * 864e5;
+    let gw = baseGw;
+    if (from >= L.t[0]) {
+      const a = firstAtLeast(L.t, from);
+      gw = i > a ? (pre[i] - pre[a]) / (i - a) : L.v[i - 1];
+    }
+    const cap = soil.porosity * Math.min(Math.max(z - gw, 0), soil.max_depth_m * 100);
+    if (cap <= 0) return reach;
+    const lost = (wetH: number) => Math.min(infiltratedCm(soil, wetH), cap);
+    let wetH = 0;
+    let t0 = reach;
+    let v0 = spill;
+    for (let k = i; k < n; k++) {
+      // Der hoechste kuenftige Stand reicht nicht mehr ueber die bisherige
+      // Versickerung (die nur waechst) -> hier steht nie Wasser.
+      if (sufMax[k] < spill || sufMax[k] - z <= lost(wetH)) return Infinity;
+      const t1 = L.t[k];
+      const v1 = L.v[k];
+      const dh = (t1 - t0) / 3.6e6;
+      // Stunden mit Verbindung im Teilintervall [t0, t0 + f*(t1-t0)].
+      const above = (f: number): number => {
+        if (v0 >= spill && v1 >= spill) return f * dh;
+        if (v0 < spill && v1 < spill) return 0;
+        const c = (spill - v0) / (v1 - v0);
+        return (v0 >= spill ? Math.min(f, c) : Math.max(0, f - c)) * dh;
+      };
+      const stands = (f: number): boolean => {
+        const v = v0 + f * (v1 - v0);
+        return v >= spill && v - z > lost(wetH + above(f));
+      };
+      if (stands(1)) {
+        if (stands(0)) return t0;
+        let lo = 0;
+        let hi = 1;
+        for (let it = 0; it < 12; it++) {
+          const mid = (lo + hi) / 2;
+          if (stands(mid)) hi = mid;
+          else lo = mid;
+        }
+        return t0 + hi * (t1 - t0);
+      }
+      wetH += above(1);
+      t0 = t1;
+      v0 = v1;
+    }
+    return Infinity;
+  };
+
   const cache = new Map<number, number>();
   return (spill: number, z: number): number => {
+    if (!Number.isInteger(spill) || !Number.isInteger(z)) return compute(spill, z);
     const key = (spill + 32768) * 65536 + (z + 32768);
-    const hit = cache.get(key);
-    if (hit != null) return hit;
-    const i = firstAtLeast(L.runMax, spill);
-    let res = Infinity;
-    if (i < n) {
-      // runMax[i-1] < spill <= v[i] -> Kreuzung linear interpolieren
-      const reach =
-        i > 0
-          ? L.t[i - 1] + ((spill - L.v[i - 1]) / (L.v[i] - L.v[i - 1])) * (L.t[i] - L.t[i - 1])
-          : L.t[0];
-      res = reach;
-      if (soil && i > 0) {
-        const a = firstAtLeast(L.t, reach - soil.gw_days * 864e5);
-        const gw = (pre[i] - pre[a]) / Math.max(i - a, 1);
-        const cap = soil.porosity * Math.min(Math.max(z - gw, 0), soil.max_depth_m * 100);
-        if (cap > 0) {
-          res = Infinity;
-          let wetH = 0;
-          let prev = reach;
-          for (let k = i; k < n; k++) {
-            if (L.v[k] >= spill) {
-              wetH += (L.t[k] - prev) / 3.6e6;
-              if (wetH > 0 && L.v[k] - z >= Math.min(infiltratedCm(soil, wetH), cap)) {
-                res = L.t[k];
-                break;
-              }
-            }
-            prev = L.t[k];
-          }
-        }
-      }
+    let res = cache.get(key);
+    if (res == null) {
+      res = compute(spill, z);
+      cache.set(key, res);
     }
-    cache.set(key, res);
     return res;
   };
 }
@@ -283,7 +325,7 @@ interface Water {
   surface: (spill: number) => number;
   /** Steht Wasser auf der Zelle (erreicht und nicht mehr vom Boden geschluckt)? */
   wet: (spill: number, z: number) => boolean;
-  /** Erreicht, aber bisher ganz im Boden versickert. */
+  /** Mit dem Strom verbunden, aber das Wasser versickert bisher ganz im Boden. */
   soaking: (spill: number, z: number) => boolean;
 }
 
@@ -298,7 +340,7 @@ function waterFn(L: Level, when: number, drainCmH: number, pond: (s: number, z: 
         max,
         surface: surfaceFn(L, lv, drainCmH),
         wet: (sp, z) => sp <= max && pond(sp, z) <= lv.at,
-        soaking: (sp, z) => sp <= max && pond(sp, z) > lv.at,
+        soaking: (sp, z) => lv.now >= sp && pond(sp, z) > lv.at,
       };
       cache.set(lag, w);
     }
@@ -661,7 +703,7 @@ export default function OverhakenMap({
         b.spill_m == null
           ? null
           : (() => {
-              const t = pond(Math.round(b.spill_m * 100), Math.round(b.base_m * 100));
+              const t = pond(b.spill_m * 100, b.base_m * 100);
               return Number.isFinite(t) ? t + buildingLag(grid, b.ring) * 60_000 : null;
             })(),
     }));
@@ -681,7 +723,7 @@ export default function OverhakenMap({
   const status = bldg.map((b) => {
     const wa = water(b.lag);
     if (b.spill_m == null) return null;
-    if (!wa.wet(Math.round(b.spill_m * 100), Math.round(b.base_m * 100))) return null;
+    if (!wa.wet(b.spill_m * 100, b.base_m * 100)) return null;
     const d = wa.surface(b.spill_m * 100) - b.base_m * 100;
     return d >= 1 ? d : null;
   });
