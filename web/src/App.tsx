@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import Chart, { SERIES } from "./Chart";
 import { fmtDateTime } from "./format";
 import { moonPhase } from "./moon";
+import OverhakenMap from "./OverhakenMap";
 import { useTheme } from "./theme";
 import type { Payload, SeriesKey } from "./types";
 
@@ -14,7 +15,7 @@ const DATA_URL = `${import.meta.env.BASE_URL}data.json`;
 const STALE_MS = 6 * 3600 * 1000;
 
 export default function App() {
-  const { colors } = useTheme();
+  const { colors, mode } = useTheme();
   const [data, setData] = useState<Payload | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Über die Legende aus-/eingeblendete Serien.
@@ -79,24 +80,35 @@ export default function App() {
             </p>
           )}
         </div>
-        <a
-          className="repo-link"
-          href="https://github.com/aaronspring/wasserstandvorhersage_overwerder"
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label="Quellcode auf GitHub"
-          title="Quellcode auf GitHub"
-        >
-          <svg
-            width="26"
-            height="26"
-            viewBox="0 0 16 16"
-            fill="currentColor"
-            aria-hidden="true"
+        <div className="header-links">
+          <a
+            className="alert-link"
+            href="https://github.com/aaronspring/wasserstandvorhersage_overwerder/issues?q=label%3Awasserstand-alert"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Bei Wasser auf dem Gelände legt die App ein GitHub-Issue an. Abonnieren: auf GitHub oben „Watch“ → „Custom“ → „Issues“ wählen (GitHub-Konto nötig)."
           >
-            <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z" />
-          </svg>
-        </a>
+            Sturmflut-Warnungen auf GitHub abonnieren
+          </a>
+          <a
+            className="repo-link"
+            href="https://github.com/aaronspring/wasserstandvorhersage_overwerder"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Quellcode auf GitHub"
+            title="Quellcode auf GitHub"
+          >
+            <svg
+              width="26"
+              height="26"
+              viewBox="0 0 16 16"
+              fill="currentColor"
+              aria-hidden="true"
+            >
+              <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z" />
+            </svg>
+          </a>
+        </div>
       </header>
 
       {data && staleMs >= STALE_MS && (
@@ -111,181 +123,196 @@ export default function App() {
         </div>
       )}
 
-      <main className="chart-card">
-        {error && (
-          <div className="status">
-            Daten konnten nicht geladen werden ({error}).
-          </div>
-        )}
-        {!error && !data && <div className="status">Lade Daten …</div>}
-        {data && (
-          <div className="chart-box">
-            <Chart
-              data={data}
-              colors={colors}
-              hidden={hidden}
-              showSurges={showSurges}
-              showSturmflut={showSturmflut}
-            />
-          </div>
-        )}
-      </main>
-
-      {data && (
-        <div className="legend">
-          {SERIES.filter((m) => data.series[m.key]?.length).map((m) => {
-            const off = hidden.has(m.key);
-            return (
-              <button
-                type="button"
-                className={`leg-item leg-toggle${off ? " off" : ""}`}
-                key={m.key}
-                onClick={() => toggle(m.key)}
-                aria-pressed={!off}
-                title={off ? "Linie einblenden" : "Linie ausblenden"}
-              >
+      <div className="chart-map">
+        <main className="chart-card">
+          {error && (
+            <div className="status">
+              Daten konnten nicht geladen werden ({error}).
+            </div>
+          )}
+          {!error && !data && <div className="status">Lade Daten …</div>}
+          {data && (
+            <div className="chart-box">
+              <Chart
+                data={data}
+                colors={colors}
+                hidden={hidden}
+                showSurges={showSurges}
+                showSturmflut={showSturmflut}
+              />
+            </div>
+          )}
+          {data && (
+            <div className="legend">
+              {SERIES.filter((m) => data.series[m.key]?.length).map((m) => {
+                const off = hidden.has(m.key);
+                return (
+                  <button
+                    type="button"
+                    className={`leg-item leg-toggle${off ? " off" : ""}`}
+                    key={m.key}
+                    onClick={() => toggle(m.key)}
+                    aria-pressed={!off}
+                    title={off ? "Linie einblenden" : "Linie ausblenden"}
+                  >
+                    <svg width="26" height="10" aria-hidden="true">
+                      <line
+                        x1="1"
+                        y1="5"
+                        x2="25"
+                        y2="5"
+                        stroke={m.color(colors)}
+                        strokeWidth={Math.max(2, m.width)}
+                        strokeDasharray={m.dash}
+                      />
+                    </svg>
+                    {m.label.split(" (")[0]}
+                  </button>
+                );
+              })}
+              <span className="leg-item">
+                <svg width="26" height="10" aria-hidden="true">
+                  <line x1="13" y1="0" x2="13" y2="10" stroke={colors.now} strokeWidth="2" />
+                </svg>
+                jetzt
+              </span>
+              <span className="leg-item">
                 <svg width="26" height="10" aria-hidden="true">
                   <line
-                    x1="1"
-                    y1="5"
-                    x2="25"
-                    y2="5"
-                    stroke={m.color(colors)}
-                    strokeWidth={Math.max(2, m.width)}
-                    strokeDasharray={m.dash}
+                    x1="13"
+                    y1="0"
+                    x2="13"
+                    y2="10"
+                    stroke={colors.forecast}
+                    strokeWidth="1.5"
+                    strokeDasharray="3 3"
                   />
                 </svg>
-                {m.label.split(" (")[0]}
-              </button>
-            );
-          })}
-          <span className="leg-item">
-            <svg width="26" height="10" aria-hidden="true">
-              <line x1="13" y1="0" x2="13" y2="10" stroke={colors.now} strokeWidth="2" />
-            </svg>
-            jetzt
-          </span>
-          <span className="leg-item">
-            <svg width="26" height="10" aria-hidden="true">
-              <line
-                x1="13"
-                y1="0"
-                x2="13"
-                y2="10"
-                stroke={colors.forecast}
-                strokeWidth="1.5"
-                strokeDasharray="3 3"
-              />
-            </svg>
-            Vorhersagebeginn
-          </span>
-          {typeof data.gelaende_cm === "number" ? (
-            <span
-              className="leg-item"
-              title="Ab St. Pauli NN+3,0 m steht Wasser auf dem Overwerder-Gelände (auf Pegel Over übersetzt)"
-            >
-              <svg width="26" height="10" aria-hidden="true">
-                <line
-                  x1="1"
-                  y1="5"
-                  x2="25"
-                  y2="5"
-                  stroke={colors.gelaende}
-                  strokeWidth="1.5"
-                  strokeDasharray="6 3"
-                />
-              </svg>
-              Wasser auf Gelände
-            </span>
-          ) : null}
-          {data.surge_lines?.length ? (
-            <button
-              type="button"
-              className={`leg-item leg-toggle${showSurges ? "" : " off"}`}
-              onClick={() => setShowSurges((v) => !v)}
-              aria-pressed={showSurges}
-              title="Historische Top-10-Sturmfluten als Referenzlinien"
-            >
-              <svg width="26" height="10" aria-hidden="true">
-                <line
-                  x1="1"
-                  y1="5"
-                  x2="25"
-                  y2="5"
-                  stroke={colors.surge}
-                  strokeWidth="2"
-                />
-              </svg>
-              Top-10 Sturmfluten
-            </button>
-          ) : null}
-          {data.sturmflut_lines?.length ? (
-            <button
-              type="button"
-              className={`leg-item leg-toggle${showSturmflut ? "" : " off"}`}
-              onClick={() => setShowSturmflut((v) => !v)}
-              aria-pressed={showSturmflut}
-              title="BSH-Sturmflut-Klassen (Sturmflut, schwere, sehr schwere) als Referenzlinien, auf Pegel Over übersetzt"
-            >
-              <svg width="26" height="10" aria-hidden="true">
-                <line
-                  x1="1"
-                  y1="5"
-                  x2="25"
-                  y2="5"
-                  stroke={colors.sturmflut}
-                  strokeWidth="1.5"
-                  strokeDasharray="6 3"
-                />
-              </svg>
-              Sturmflut-Stufen
-            </button>
-          ) : null}
-          {data.surge_doc_url && (
-            <a
-              className="leg-item leg-link"
-              href={data.surge_doc_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              title="Methodik und vollständige Top-10-Tabelle"
-            >
-              Top-10 ↗
-            </a>
+                Vorhersagebeginn
+              </span>
+              {typeof data.gelaende_cm === "number" ? (
+                <span
+                  className="leg-item"
+                  title="Ab St. Pauli NN+3,0 m steht Wasser auf dem Overwerder-Gelände (auf Pegel Over übersetzt)"
+                >
+                  <svg width="26" height="10" aria-hidden="true">
+                    <line
+                      x1="1"
+                      y1="5"
+                      x2="25"
+                      y2="5"
+                      stroke={colors.gelaende}
+                      strokeWidth="1.5"
+                      strokeDasharray="6 3"
+                    />
+                  </svg>
+                  Wasser auf Gelände
+                </span>
+              ) : null}
+              {data.surge_lines?.length ? (
+                <button
+                  type="button"
+                  className={`leg-item leg-toggle${showSurges ? "" : " off"}`}
+                  onClick={() => setShowSurges((v) => !v)}
+                  aria-pressed={showSurges}
+                  title="Historische Top-10-Sturmfluten als Referenzlinien"
+                >
+                  <svg width="26" height="10" aria-hidden="true">
+                    <line
+                      x1="1"
+                      y1="5"
+                      x2="25"
+                      y2="5"
+                      stroke={colors.surge}
+                      strokeWidth="2"
+                    />
+                  </svg>
+                  Top-10 Sturmfluten
+                </button>
+              ) : null}
+              {data.sturmflut_lines?.length ? (
+                <button
+                  type="button"
+                  className={`leg-item leg-toggle${showSturmflut ? "" : " off"}`}
+                  onClick={() => setShowSturmflut((v) => !v)}
+                  aria-pressed={showSturmflut}
+                  title="BSH-Sturmflut-Klassen (Sturmflut, schwere, sehr schwere) als Referenzlinien, auf Pegel Over übersetzt"
+                >
+                  <svg width="26" height="10" aria-hidden="true">
+                    <line
+                      x1="1"
+                      y1="5"
+                      x2="25"
+                      y2="5"
+                      stroke={colors.sturmflut}
+                      strokeWidth="1.5"
+                      strokeDasharray="6 3"
+                    />
+                  </svg>
+                  Sturmflut-Stufen
+                </button>
+              ) : null}
+              {data.surge_doc_url && (
+                <a
+                  className="leg-item leg-link"
+                  href={data.surge_doc_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="Methodik und vollständige Top-10-Tabelle"
+                >
+                  Top-10 ↗
+                </a>
+              )}
+              {data.eda_doc_url && (
+                <a
+                  className="leg-item leg-link"
+                  href={data.eda_doc_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="Sturmflut-Analyse: Häufigkeit, Saisonalität, Trend und wie oft Wasser auf dem Gelände steht"
+                >
+                  Sturmflut-Analyse ↗
+                </a>
+              )}
+            </div>
           )}
-          {data.eda_doc_url && (
-            <a
-              className="leg-item leg-link"
-              href={data.eda_doc_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              title="Sturmflut-Analyse: Häufigkeit, Saisonalität, Trend und wie oft Wasser auf dem Gelände steht"
-            >
-              Sturmflut-Analyse ↗
-            </a>
+          {data && (
+            <p className="chart-foot">
+              Legende antippen blendet Linien aus · „Top-10 Sturmfluten" zeigt die
+              historischen Scheitel, „Sturmflut-Stufen" die BSH-Klassen · ins Diagramm
+              tippen zeigt die Werte je Linie · ziehen zoomt hinein · Übersichtsleiste
+              unten verschieben/aufziehen oder „Ganzer Zeitraum" zeigt die volle
+              Vorhersage · Standardansicht: 12 h zurück und 36 h voraus
+              <br />
+              PNP = NHN − 5,00 m · Werte in cm über Pegelnullpunkt · gesetzliche Zeit
+              (Europe/Berlin)
+              <br />
+              Quellen:{" "}
+          <a
+            href="https://www.bsh.de/DE/DATEN/Vorhersagen/Wasserstand_Nordsee/wasserstand_nordsee_node.html"
+            target="_blank"
+            rel="noreferrer"
+          >
+            BSH-Kurvenvorhersage
+          </a>{" "}
+          (
+          <a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noreferrer">
+            CC BY 4.0
+          </a>
+          ),{" "}
+          <a href="https://www.pegelonline.wsv.de/" target="_blank" rel="noreferrer">
+            PEGELONLINE
+          </a>{" "}
+          (WSV). Interpolation
+              Zollenspieker ↔ St. Pauli auf Overwerder, kalibriert am Pegel Over. Keine
+              amtliche Sturmflutwarnung.
+            </p>
           )}
-          <p className="leg-hint">
-            Legende antippen blendet Linien aus · „Top-10 Sturmfluten" zeigt die
-            historischen Scheitel, „Sturmflut-Stufen" die BSH-Klassen · ins
-            Diagramm tippen zeigt die
-            Werte je Linie · ziehen zoomt hinein · Übersichtsleiste unten
-            verschieben/aufziehen oder „Ganzer Zeitraum" zeigt die volle
-            Vorhersage · Standardansicht: 12 h zurück und 36 h voraus
-          </p>
-        </div>
-      )}
+        </main>
 
-      <footer className="foot">
-        <p>
-          PNP = NHN − 5,00 m · Werte in cm über Pegelnullpunkt · gesetzliche Zeit
-          (Europe/Berlin)
-        </p>
-        <p>
-          Quellen: BSH-Kurvenvorhersage (CC BY 4.0), PEGELONLINE (WSV). Interpolation
-          Zollenspieker ↔ St. Pauli auf Overwerder, kalibriert am Pegel Over. Keine
-          amtliche Sturmflutwarnung.
-        </p>
-        <p>Letzter Build: {fmtDateTime(Date.parse(__BUILD_TIME__))} Uhr</p>
-      </footer>
+        {data && <OverhakenMap data={data} dark={mode === "dark"} />}
+      </div>
+
     </div>
   );
 }

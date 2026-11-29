@@ -36,7 +36,7 @@ body {
 }
 
 .app {
-  max-width: 900px;
+  max-width: 1400px;
   margin: 0 auto;
   padding: clamp(16px, 4vw, 32px) clamp(12px, 3vw, 24px);
   display: flex;
@@ -47,13 +47,36 @@ body {
 
 .head {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
 }
 
 .head-text {
+  flex: 1 1 18rem;
   min-width: 0;
+}
+
+.header-links {
+  flex: none;
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.alert-link {
+  font-size: 0.85rem;
+  font-weight: 650;
+  color: var(--secondary);
+  text-decoration: none;
+  text-align: right;
+}
+
+.alert-link:hover {
+  color: var(--ink);
+  text-decoration: underline;
 }
 
 .repo-link {
@@ -97,7 +120,10 @@ body {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 14px;
-  padding: 12px 8px 8px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
 .chart-box {
@@ -199,8 +225,7 @@ body {
 .legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px 18px;
-  padding: 0 4px;
+  gap: 4px 14px;
 }
 
 .leg-item {
@@ -243,23 +268,296 @@ body {
   color: var(--ink);
 }
 
-.leg-hint {
-  flex-basis: 100%;
-  margin: 2px 0 0;
-  color: var(--muted);
-  font-size: 0.74rem;
-  line-height: 1.5;
+/* Quellen-Links im Fliesstext: Textfarbe, nur unterstrichen */
+.chart-foot a,
+.map-foot a {
+  color: inherit;
+  text-decoration: underline;
 }
 
-.foot {
-  margin-top: auto;
-  padding-top: 8px;
-  border-top: 1px solid var(--border);
-  color: var(--muted);
-  font-size: 0.74rem;
-  line-height: 1.5;
+.chart-foot a:hover,
+.map-foot a:hover {
+  color: var(--ink);
 }
 
-.foot p {
-  margin: 4px 0;
+/* Hinweise/Quellen unter dem Chart, wie .map-foot der Karte */
+.chart-foot {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+/* Overhaken-Karte zum Chart-Zeitpunkt */
+.map-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.map-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 8px 20px;
+}
+
+.map-head h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.map-when {
+  margin: 4px 0 0;
+  color: var(--secondary);
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.map-src {
+  display: inline-block;
+  margin-right: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+
+.map-src-now {
+  color: #eb6834;
+  border-color: #eb683466;
+}
+
+.map-src-scenario {
+  color: #c0392b;
+  border-color: #c0392b66;
+}
+
+.map-back {
+  margin-left: 6px;
+  padding: 1px 8px;
+  font-size: 0.75rem;
+}
+
+.map-src-hover,
+.map-src-pinned {
+  color: #2a78d6;
+  border-color: #2a78d666;
+}
+
+.map-stats {
+  display: flex;
+  gap: 18px;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.map-stats dt {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.map-stats dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.muted {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.map-frame {
+  position: relative;
+  width: 100%;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.map-layers {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;
+}
+
+.map-layers canvas,
+.map-layers img,
+.map-layers svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.map-layers canvas {
+  image-rendering: auto;
+}
+
+.map-layers img {
+  object-fit: fill;
+  user-select: none;
+}
+
+.map-frame.zoomed {
+  cursor: grab;
+}
+
+.map-frame.zoomed:active {
+  cursor: grabbing;
+}
+
+.map-zoom {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.map-zoom .chart-btn {
+  min-width: 32px;
+  min-height: 32px;
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.map-parzelle {
+  font-weight: 700;
+  fill: #1b1b1b;
+  paint-order: stroke;
+  stroke: rgba(255, 255, 255, 0.85);
+  text-anchor: middle;
+  dominant-baseline: central;
+  pointer-events: none;
+}
+
+.bldg {
+  stroke: #1b1b1b;
+  stroke-width: 0.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.bldg.dry {
+  fill: #f4f3ee;
+}
+
+.bldg:hover {
+  stroke-width: 2;
+}
+
+.map-label {
+  font-size: 13px;
+  font-weight: 650;
+  fill: #1b1b1b;
+  paint-order: stroke;
+  stroke: rgba(255, 255, 255, 0.75);
+  stroke-width: 3px;
+  text-anchor: middle;
+  pointer-events: none;
+}
+
+.map-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: 0.8rem;
+  color: var(--secondary);
+}
+
+.map-ramp {
+  display: inline-flex;
+}
+
+.map-ramp i {
+  width: 18px;
+  height: 10px;
+}
+
+.map-swatch {
+  display: inline-block;
+  width: 18px;
+  height: 10px;
+  vertical-align: middle;
+}
+
+/* Chart und Karte nebeneinander, damit die Karte beim Hovern sichtbar bleibt */
+.chart-map {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+@media (min-width: 1100px) {
+  .chart-map {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    align-items: stretch;
+  }
+
+  /* Chart-Karte auf die Hoehe der Overhaken-Karte strecken (oben + unten buendig). */
+  .chart-map > .chart-card > .chart-box {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 420px;
+  }
+}
+
+.map-styles {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.map-styles .chart-btn.on {
+  border-color: #2a78d6;
+  color: #2a78d6;
+}
+
+.map-frame {
+  cursor: crosshair;
+}
+
+.map-probe {
+  position: absolute;
+  transform: translate(12px, -50%);
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.map-probe.left {
+  transform: translate(calc(-100% - 12px), -50%);
+}
+
+.map-badge {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.chart-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }

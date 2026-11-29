@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Brush,
   CartesianGrid,
@@ -21,6 +21,7 @@ import {
   fmtTime,
   fmtWeekday,
 } from "./format";
+import { sameScenario, setCursor, toggleScenario, useScenario, type Scenario } from "./cursor";
 import { moonPhase } from "./moon";
 import type { Colors } from "./theme";
 import { useNarrow } from "./theme";
@@ -209,6 +210,18 @@ export default function Chart({
   const [selRight, setSelRight] = useState<number | null>(null);
   // Angeklickter Zeitpunkt: fixiert eine Ablese-Linie mit Werten je Serie.
   const [pinned, setPinned] = useState<number | null>(null);
+  // Aktive Sturmflut-Linie (Ereignis/Szenario der Karte) hervorheben.
+  const scenario = useScenario();
+  // Zeigertyp der letzten Eingabe: Nur echte Maus-Bewegungen setzen den
+  // Hover-Zeitpunkt der Karte. Auf Touch fehlt ein mouseleave, ein Tippen
+  // wuerde den Hover sonst dauerhaft festhalten (Tippen fixiert per pinned).
+  const pointerType = useRef<string>("mouse");
+  const notePointer = (e: { pointerType: string }) => {
+    pointerType.current = e.pointerType;
+    if (e.pointerType !== "mouse") setCursor({ hover: null });
+  };
+  // Fixierte Ablese-Linie auch fuer die Overhaken-Karte bereitstellen.
+  useEffect(() => setCursor({ pinned }), [pinned]);
 
   // „jetzt" = echte Uhrzeit im Browser des Nutzers, nicht der Build-Zeitpunkt
   // aus data.json (data.now). Die Seite ist zwar statisch (GitHub Pages), aber
@@ -385,6 +398,45 @@ export default function Chart({
 
   const fcStart = Date.parse(data.forecast_start);
 
+  // Sturmflut-Linien anklickbar: Karte springt zum Scheitel (Top-Sturmflut) bzw.
+  // zum Szenario (Stufe); erneuter Klick loest es. mousedown/touchstart nicht
+  // an den Chart weiterreichen, sonst setzt derselbe Klick die Ablese-Linie.
+  const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
+  const clickProps = (s: Scenario) => ({
+    onMouseDown: stop,
+    onTouchStart: stop,
+    onClick: (e: { stopPropagation: () => void }) => {
+      e.stopPropagation();
+      toggleScenario(s);
+    },
+    style: { cursor: "pointer" },
+  });
+  // Breite, unsichtbare Trefferflaeche um die duenne Linie.
+  const hitShape =
+    (s: Scenario, active: boolean) =>
+    (p: {
+      x1?: number;
+      y1?: number;
+      x2?: number;
+      y2?: number;
+      stroke?: string;
+      strokeWidth?: number | string;
+      strokeDasharray?: string;
+    }) => (
+      <g {...clickProps(s)}>
+        <line x1={p.x1} y1={p.y1} x2={p.x2} y2={p.y2} stroke="transparent" strokeWidth={14} />
+        <line
+          x1={p.x1}
+          y1={p.y1}
+          x2={p.x2}
+          y2={p.y2}
+          stroke={p.stroke}
+          strokeWidth={active ? 3 : p.strokeWidth}
+          strokeDasharray={p.strokeDasharray}
+        />
+      </g>
+    );
+
   // Drag-to-Zoom: activeLabel ist der t-Wert (ms) am Cursor, am nächsten
   // Datenpunkt eingerastet (Recharts typisiert ihn als string -> Number()).
   const labelAt = (e: { activeLabel?: string | number } | null): number | null => {
@@ -393,7 +445,15 @@ export default function Chart({
     const n = Number(v);
     return Number.isFinite(n) ? n : null;
   };
-  const onDown = (e: { activeLabel?: string | number } | null) => {
+  // Nach einem Tippen schickt der Browser zusaetzlich emulierte mousedown/
+  // mouseup; Recharts reicht beides (Touch und Maus) an onMouseDown/-Up weiter.
+  // Ohne diesen Filter fixiert das Tippen die Linie und loest sie sofort wieder.
+  const emulatedMouse = (ev: unknown): boolean =>
+    pointerType.current === "touch" &&
+    typeof (ev as { type?: unknown } | null)?.type === "string" &&
+    (ev as { type: string }).type.startsWith("mouse");
+  const onDown = (e: { activeLabel?: string | number } | null, ev?: unknown) => {
+    if (emulatedMouse(ev)) return;
     const t = labelAt(e);
     if (t == null) return;
     setSelLeft(t);
@@ -401,9 +461,11 @@ export default function Chart({
   };
   const onMove = (e: { activeLabel?: string | number } | null) => {
     const t = labelAt(e);
+    if (pointerType.current === "mouse") setCursor({ hover: t });
     if (selLeft != null && t != null) setSelRight(t);
   };
-  const onUp = () => {
+  const onUp = (_e?: unknown, ev?: unknown) => {
+    if (emulatedMouse(ev)) return;
     if (selLeft != null && selRight != null) {
       const a = Math.min(selLeft, selRight);
       const b = Math.max(selLeft, selRight);
@@ -411,8 +473,9 @@ export default function Chart({
         // spuerbar gezogen -> zoomen
         setZoom([a, b]);
       } else {
-        // getippt (oder minimal verrutscht) -> Ablese-Linie setzen/entfernen
-        setPinned((prev) => (prev === a ? null : a));
+        // getippt (oder minimal verrutscht) -> Ablese-Linie setzen; ist schon
+        // eine gesetzt, loest jeder weitere Klick sie wieder (Zeitpunkt offen).
+        setPinned((prev) => (prev != null ? null : a));
       }
     }
     setSelLeft(null);
@@ -440,7 +503,11 @@ export default function Chart({
           .filter((e): e is { m: SeriesMeta; v: number } => typeof e.v === "number");
 
   return (
-    <div className="chart-wrap">
+    <div
+      className="chart-wrap"
+      onPointerDown={notePointer}
+      onPointerMove={notePointer}
+    >
       <div className="chart-controls">
         {!atFull && (
           <button
@@ -491,7 +558,10 @@ export default function Chart({
           onMouseDown={onDown}
           onMouseMove={onMove}
           onMouseUp={onUp}
-          onMouseLeave={onUp}
+          onMouseLeave={() => {
+            setCursor({ hover: null });
+            onUp();
+          }}
           onDoubleClick={() => {
             setZoom(null);
             setPinned(null);
@@ -591,42 +661,56 @@ export default function Chart({
           />
         )}
 
-        {surgeLines.map((s, i) => (
-          <ReferenceLine
-            key={`surge-${s.rank}`}
-            y={s.cm}
-            stroke={colors.surge}
-            strokeWidth={1}
-            ifOverflow={zoomed ? "hidden" : "extendDomain"}
-            label={{
-              value: `#${s.rank} ${s.label} ${Math.round(s.cm)}`,
-              // dicht beieinanderliegende Marken abwechselnd links/rechts, damit
-              // sich die Beschriftungen nicht ueberlagern.
-              position: i % 2 === 0 ? "insideBottomRight" : "insideBottomLeft",
-              fill: colors.surge,
-              fontSize: 10,
-            }}
-          />
-        ))}
+        {surgeLines.map((s, i) => {
+          const sc: Scenario = { kind: "event", rank: s.rank };
+          const on = sameScenario(scenario, sc);
+          return (
+            <ReferenceLine
+              key={`surge-${s.rank}`}
+              y={s.cm}
+              stroke={colors.surge}
+              strokeWidth={1}
+              ifOverflow={zoomed ? "hidden" : "extendDomain"}
+              shape={hitShape(sc, on)}
+              label={{
+                ...clickProps(sc),
+                fontWeight: on ? 700 : 400,
+                value: `#${s.rank} ${s.label} ${Math.round(s.cm)}`,
+                // dicht beieinanderliegende Marken abwechselnd links/rechts, damit
+                // sich die Beschriftungen nicht ueberlagern.
+                position: i % 2 === 0 ? "insideBottomRight" : "insideBottomLeft",
+                fill: colors.surge,
+                fontSize: 10,
+              }}
+            />
+          );
+        })}
 
-        {sturmflutLines.map((s) => (
-          <ReferenceLine
-            key={`stufe-${s.stufe}`}
-            y={s.cm}
-            stroke={colors.sturmflut}
-            strokeWidth={1.5}
-            strokeDasharray="6 3"
-            ifOverflow={zoomed ? "hidden" : "extendDomain"}
-            label={{
-              value: `${s.stufe} ${Math.round(s.cm)}`,
-              // oberhalb der Linie (insideBottom = ueber der Linie bei
-              // horizontaler ReferenceLine, viewBox-Hoehe 0), linksbuendig.
-              position: "insideBottomLeft",
-              fill: colors.sturmflut,
-              fontSize: 10,
-            }}
-          />
-        ))}
+        {sturmflutLines.map((s) => {
+          const sc: Scenario = { kind: "level", stufe: s.stufe, cm: s.cm };
+          const on = sameScenario(scenario, sc);
+          return (
+            <ReferenceLine
+              key={`stufe-${s.stufe}`}
+              y={s.cm}
+              stroke={colors.sturmflut}
+              strokeWidth={1.5}
+              strokeDasharray="6 3"
+              ifOverflow={zoomed ? "hidden" : "extendDomain"}
+              shape={hitShape(sc, on)}
+              label={{
+                ...clickProps(sc),
+                fontWeight: on ? 700 : 400,
+                value: `${s.stufe} ${Math.round(s.cm)}`,
+                // oberhalb der Linie (insideBottom = ueber der Linie bei
+                // horizontaler ReferenceLine, viewBox-Hoehe 0), linksbuendig.
+                position: "insideBottomLeft",
+                fill: colors.sturmflut,
+                fontSize: 10,
+              }}
+            />
+          );
+        })}
 
         <ReferenceLine
           x={fcStart}

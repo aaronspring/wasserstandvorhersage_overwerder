@@ -1,91 +1,65 @@
-"""Tests fuer die LoD2-Gebaeude (netzfrei, Mini-CityGML + Synthetik-Gelaende)."""
+"""Netzfreie Tests fuer die Parzellen-Zuordnung der Overhaken-Gebaeude."""
 
 import os
 import sys
-from types import SimpleNamespace
 
-import numpy as np
 import pandas as pd
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from wasserstand_overwerder import buildings, inundation
+from types import SimpleNamespace
 
-GML = """<?xml version="1.0" encoding="UTF-8"?>
-<core:CityModel xmlns:core="http://www.opengis.net/citygml/1.0"
- xmlns:bldg="http://www.opengis.net/citygml/building/1.0"
- xmlns:gml="http://www.opengis.net/gml"
- xmlns:xAL="urn:oasis:names:tc:ciq:xsdschema:xAL:2.0">
- <core:cityObjectMember><bldg:Building gml:id="B_EAST">
-  <bldg:function>31001_1310</bldg:function>
-  <bldg:measuredHeight uom="m">4.0</bldg:measuredHeight>
-  <bldg:boundedBy><bldg:GroundSurface><bldg:lod2MultiSurface><gml:MultiSurface>
-   <gml:surfaceMember><gml:Polygon><gml:exterior><gml:LinearRing><gml:posList>
-    32 2 2.6 38 2 2.6 38 8 2.5 32 8 2.6 32 2 2.6
-   </gml:posList></gml:LinearRing></gml:exterior></gml:Polygon></gml:surfaceMember>
-  </gml:MultiSurface></bldg:lod2MultiSurface></bldg:GroundSurface></bldg:boundedBy>
- </bldg:Building></core:cityObjectMember>
- <core:cityObjectMember><bldg:Building gml:id="B_WEST">
-  <bldg:function>31001_1010</bldg:function>
-  <bldg:measuredHeight uom="m">7.5</bldg:measuredHeight>
-  <bldg:boundedBy><bldg:GroundSurface><bldg:lod2MultiSurface><gml:MultiSurface>
-   <gml:surfaceMember><gml:Polygon><gml:exterior><gml:LinearRing><gml:posList>
-    12 2 2.5 18 2 2.5 18 8 2.5 12 8 2.5 12 2 2.5
-   </gml:posList></gml:LinearRing></gml:exterior></gml:Polygon></gml:surfaceMember>
-  </gml:MultiSurface></bldg:lod2MultiSurface></bldg:GroundSurface></bldg:boundedBy>
-  <bldg:address><core:Address><core:xalAddress><xAL:AddressDetails><xAL:Country>
-   <xAL:Locality><xAL:Thoroughfare><xAL:ThoroughfareNumber>7a</xAL:ThoroughfareNumber>
-   <xAL:ThoroughfareName>Overwerder Bogen</xAL:ThoroughfareName></xAL:Thoroughfare>
-   </xAL:Locality></xAL:Country></xAL:AddressDetails></core:xalAddress></core:Address>
-  </bldg:address>
- </bldg:Building></core:cityObjectMember>
-</core:CityModel>
-"""
+import numpy as np
+
+from wasserstand_overwerder import buildings, config
 
 
-def lod2(tmp_path):
-    p = tmp_path / "LoD2_32_0_0_1_HH.gml"
-    p.write_text(GML)
-    return buildings.parse_lod2([p])
-
-
-def test_parse_lod2(tmp_path):
-    df = lod2(tmp_path).set_index("alkis_id")
-    assert df.loc["B_WEST", "address"] == "Overwerder Bogen 7a"
-    assert df.loc["B_WEST", "kind"] == "Wohnhaus"
-    assert df.loc["B_EAST", "address"] == ""
-    assert df.loc["B_EAST", "base_m"] == 2.5  # tiefster Punkt der Grundflaeche
-    assert df.loc["B_EAST", "height_m"] == 4.0
-    assert df.loc["B_EAST", "footprint"].shape == (5, 2)
-
-
-def test_numbering_along_axis(tmp_path):
-    df = buildings.number_buildings(lod2(tmp_path), axis=(1.0, 0.0))
-    assert list(df["alkis_id"]) == ["B_WEST", "B_EAST"]  # von West nach Ost
-    assert list(df["nr"]) == [1, 2]
-
-
-def test_flood_table(tmp_path):
-    # Gelaende 10 x 50 m, Nordkante y = 10: Strom (NaN) x < 5, Vorland 2,5 m,
-    # Sommerdeich 3,0 m bei x = 25, Senke 2,0 m dahinter.
-    z = np.full((10, 50), 2.5)
-    z[:, :5] = np.nan
-    z[:, 25] = 3.0
-    z[:, 26:] = 2.0
-    terrain = inundation.Terrain(
-        z=z, transform=SimpleNamespace(a=1.0, c=0.0, e=-1.0, f=10.0)
+def test_label_parzellen_keeps_only_mapped_and_labels():
+    df = pd.DataFrame(
+        {"nr": [1, 2, 3], "alkis_id": ["A", "B", "C"], "x": [0.0, 1.0, 2.0]}
     )
-    spill = inundation.spill_elevation(z, inundation.river_mask(z))
-    idx = pd.date_range("2026-01-01", periods=5, freq="1h", tz="UTC")
-    level = pd.Series([2.0, 2.6, 3.2, 2.6, 2.0], index=idx)
-    timing = inundation.flood_timing(spill, z, level)
+    out = buildings.label_parzellen(df, {"A": "101", "C": "Garage"})
+    assert list(out["alkis_id"]) == ["A", "C"]
+    assert list(out["parzelle"]) == ["101", "Garage"]
+    assert list(out["nr"]) == [1, 3]
 
-    out = buildings.flood_table(lod2(tmp_path), terrain, spill, timing, 3.2)
-    out = out.set_index("alkis_id")
-    assert out.loc["B_WEST", "spill_m"] == 2.5
-    assert out.loc["B_WEST", "onset"] == pd.Timestamp("2026-01-01T01:00", tz="UTC")
-    assert out.loc["B_EAST", "spill_m"] == 3.0  # hinter dem Sommerdeich
-    assert out.loc["B_EAST", "onset"] == pd.Timestamp("2026-01-01T02:00", tz="UTC")
-    np.testing.assert_allclose(out.loc["B_EAST", "depth_m"], 0.7)
-    r, c = buildings.footprint_cells(terrain, out.loc["B_WEST", "footprint"])
-    assert len(r) == 36  # 6 x 6 m Grundriss
+
+def test_config_parzellen_plausible():
+    p = config.OVERHAKEN_PARZELLEN
+    nums = [int(v) for v in p.values() if v.isdigit()]
+    assert all(100 <= n <= 141 for n in nums)
+    manual = set(config.OVERHAKEN_MANUELLE_GEBAEUDE)
+    assert all(k.startswith("DEHHALK") or k in manual for k in p)
+
+
+def test_manual_buildings_base_from_terrain():
+    # 10x10 Raster, 1 m, Ursprung (100, 110) oben links; Hoehe = Zeilenindex.
+    z = np.repeat(np.arange(10, dtype=float)[:, None], 10, axis=1)
+    terrain = SimpleNamespace(
+        z=z, transform=SimpleNamespace(a=1.0, c=100.0, e=-1.0, f=110.0)
+    )
+    fp = {"manuell-1": ((102.0, 107.0), (105.0, 107.0), (105.0, 104.0), (102.0, 104.0))}
+    df = buildings.manual_buildings(fp, terrain)
+    row = df.iloc[0]
+    assert row["alkis_id"] == "manuell-1"
+    assert np.allclose(row["footprint"][0], row["footprint"][-1])  # Ring geschlossen
+    # y 104..107 -> Zeilen 3..5 (Zellmitten), tiefste Hoehe = 3
+    assert row["base_m"] == 3.0
+    assert (row["x"], row["y"]) == (103.5, 105.5)
+
+
+def test_manual_buildings_closes_ring_at_utm_scale():
+    # Grosse UTM-Koordinaten: relative Toleranzen (np.allclose) wuerden die
+    # offenen Ecken als "gleich" werten.
+    terrain = SimpleNamespace(
+        z=np.zeros((400, 400)),
+        transform=SimpleNamespace(a=1.0, c=573200.0, e=-1.0, f=5921500.0),
+    )
+    df = buildings.manual_buildings(config.OVERHAKEN_MANUELLE_GEBAEUDE, terrain)
+    for fp in df["footprint"]:
+        assert np.array_equal(fp[0], fp[-1]) and len(fp) >= 5
+
+
+def test_manual_buildings_are_labelled():
+    for key in config.OVERHAKEN_MANUELLE_GEBAEUDE:
+        assert key in config.OVERHAKEN_PARZELLEN

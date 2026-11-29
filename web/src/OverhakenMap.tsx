@@ -1,0 +1,980 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+
+import { setCursor, useCursor, type Scenario } from "./cursor";
+import { MAX_ZOOM, useZoom } from "./useZoom";
+import { fmtDateShort, fmtTime, fmtWeekday } from "./format";
+import type { Payload, Point } from "./types";
+
+// Karte der Kolonie Overhaken zum per Klick fixierten Zeitpunkt (sonst
+// Mauszeiger im Chart, sonst "jetzt"). Zelle nass, sobald das laufende Maximum des
+// Wasserstands ihre Ueberlaufhoehe erreicht; Spiegel = max(Wasserstand,
+// Ueberlaufhoehe - Versickerung seit dem letzten Kontakt zum Strom), Tiefe =
+// Spiegel - Gelaende. Stauwasser in Senken versickert also (Sandboden).
+// Trockener Boden schluckt beim Auflauf zuerst Wasser: Oberflaechenwasser steht
+// erst, wenn der Anstieg die Versickerung uebersteigt (Bodenspeicher, `pondFn`).
+// Gelaende-Asset aus `inundation.py` (web/public/overhaken.json),
+// Methodik in docs/INUNDATION.md.
+
+const ASSET_URL = `${import.meta.env.BASE_URL}overhaken.json`;
+// Over-Kurven der Top-Sturmfluten (export_surge_events.py), cm ueber PNP.
+const EVENTS_URL = `${import.meta.env.BASE_URL}surge_events.json`;
+
+interface SurgeEvent {
+  rank: number;
+  label: string;
+  cm: number;
+  peak: string;
+  peak_cm: number;
+  series: Point[];
+}
+const LAND = 0;
+const RIVER = 1;
+const MAX_DEPTH_CM = 250;
+
+interface Building {
+  nr: number;
+  alkis_id: string;
+  /** Parzellen-Nummer laut Lageplan der Kolonie (z. B. "101", "Garage"). */
+  parzelle?: string;
+  address: string;
+  base_m: number;
+  spill_m: number | null;
+  ring: [number, number][];
+}
+
+interface Asset {
+  extent: [number, number, number, number];
+  cell_m: number;
+  width: number;
+  height: number;
+  gauge_zero_m_nhn: number;
+  drain_m_per_h?: number;
+  nodata: number;
+  z_cm: string;
+  spill_cm: string;
+  cls: string;
+  shade: string;
+  flow_m_s?: number | null;
+  soil?: Soil | null;
+  lag_min?: string | null;
+  photo?: { file: string; credit: string } | null;
+  labels: [string, number, number][];
+  buildings: Building[];
+}
+
+// Bodenspeicher (config.SOIL_*): Porenraum, Wasserleitfaehigkeit, Saugspannung,
+// max. Maechtigkeit ueber dem Grundwasser, Tage fuers Grundwasser-Mittel.
+interface Soil {
+  porosity: number;
+  kf_m_per_h: number;
+  suction_m: number;
+  max_depth_m: number;
+  gw_days: number;
+}
+
+interface Grid {
+  a: Asset;
+  z: Int16Array;
+  spill: Int16Array;
+  cls: Uint8Array;
+  shade: Uint8Array;
+  lag: Uint8Array | null; // Fliesszeit vom Strom je Zelle, Minuten
+  hasBed: boolean; // Strom mit Sohlhoehen (DGM-W) -> Elbstrand faellt trocken
+}
+
+function bytes(b64: string): ArrayBuffer {
+  const s = atob(b64);
+  const out = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
+  return out.buffer;
+}
+
+function decode(a: Asset): Grid {
+  const z = new Int16Array(bytes(a.z_cm));
+  const cls = new Uint8Array(bytes(a.cls));
+  return {
+    a,
+    z,
+    spill: new Int16Array(bytes(a.spill_cm)),
+    cls,
+    shade: new Uint8Array(bytes(a.shade)),
+    lag: a.lag_min ? new Uint8Array(bytes(a.lag_min)) : null,
+    hasBed: cls.some((c, i) => c === RIVER && z[i] !== a.nodata),
+  };
+}
+
+// Wasserstand am Pegel (cm NHN): Over-Messung, danach Overwerder-Vorhersage.
+interface Level {
+  t: number[];
+  v: number[]; // cm NHN
+  runMax: number[];
+  obsEnd: number; // letzter Messzeitpunkt (ms), -inf ohne Messung
+}
+
+function buildLevel(data: Payload, gaugeZero: number): Level | null {
+  const toCm = (p: Point): [number, number] => [
+    Date.parse(p[0]),
+    p[1] + gaugeZero * 100,
+  ];
+  const obs = (data.series.over ?? []).map(toCm);
+  const obsEnd = obs.length ? obs[obs.length - 1][0] : -Infinity;
+  const fc = (data.series.overwerder ?? []).map(toCm).filter(([t]) => t > obsEnd);
+  return levelFrom([...obs, ...fc], obsEnd);
+}
+
+// Szenario-Kurve: Ereignis (cm ueber PNP), optional um `shiftCm` verschoben;
+// alles gilt als Messung.
+function buildEventLevel(ev: SurgeEvent, gaugeZero: number, shiftCm = 0): Level | null {
+  const pts = ev.series.map((p): [number, number] => [
+    Date.parse(p[0]),
+    p[1] + shiftCm + gaugeZero * 100,
+  ]);
+  return levelFrom(pts, Infinity);
+}
+
+function levelFrom(pts: [number, number][], obsEnd: number): Level | null {
+  const all = [...pts].sort((x, y) => x[0] - y[0]);
+  if (!all.length) return null;
+  const t = all.map((p) => p[0]);
+  const v = all.map((p) => p[1]);
+  const runMax: number[] = [];
+  v.forEach((x, i) => runMax.push(i ? Math.max(runMax[i - 1], x) : x));
+  return { t, v, runMax, obsEnd };
+}
+
+// Wasserstand und laufendes Maximum zum Zeitpunkt `ms` (linear interpoliert).
+interface LevelAt {
+  now: number;
+  max: number;
+  at: number;
+  lo: number; // letzter Stuetzpunkt <= at
+}
+
+function levelAt(L: Level, ms: number): LevelAt {
+  const n = L.t.length;
+  const at = Math.min(Math.max(ms, L.t[0]), L.t[n - 1]);
+  let lo = 0;
+  let hi = n - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (L.t[mid] <= at) lo = mid;
+    else hi = mid;
+  }
+  const f = L.t[hi] > L.t[lo] ? (at - L.t[lo]) / (L.t[hi] - L.t[lo]) : 0;
+  const now = L.v[lo] + f * (L.v[hi] - L.v[lo]);
+  return { now, max: Math.max(L.runMax[lo], now), at, lo };
+}
+
+// Wasserspiegel (cm NHN) einer Zelle mit Ueberlaufhoehe `spill` zum Zeitpunkt
+// lv: verbunden -> Strom; sonst Schwelle minus Versickerung seit dem letzten
+// Zeitpunkt, an dem der Strom die Schwelle noch erreichte. Ergebnis je
+// Schwellenwert gecacht (viele Zellen teilen sich ganze cm).
+function surfaceFn(L: Level, lv: LevelAt, drainCmH: number) {
+  // back[k] = max(v[lo-k .. lo]): nicht fallend in k -> binaere Suche.
+  const back: number[] = [];
+  for (let j = lv.lo, m = -Infinity; j >= 0; j--) {
+    m = Math.max(m, L.v[j]);
+    back.push(m);
+  }
+  const cache = new Map<number, number>();
+  return (spill: number): number => {
+    if (lv.now >= spill || drainCmH <= 0) return Math.max(lv.now, spill);
+    const hit = cache.get(spill);
+    if (hit != null) return hit;
+    let lo = 0;
+    let hi = back.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (back[mid] >= spill) hi = mid;
+      else lo = mid + 1;
+    }
+    // Letzter Stuetzpunkt mit Wasserstand >= Schwelle; danach faellt er
+    // darunter -> Kreuzungszeit linear zwischen ihm und dem Folgewert (bzw.
+    // dem aktuellen Wert) interpolieren.
+    const j = lv.lo - lo;
+    const t2 = j < lv.lo ? L.t[j + 1] : lv.at;
+    const v2 = j < lv.lo ? L.v[j + 1] : lv.now;
+    const v1 = L.v[j];
+    const tLast = v1 > v2 ? L.t[j] + ((v1 - spill) / (v1 - v2)) * (t2 - L.t[j]) : L.t[j];
+    const hrs = Math.max(0, (lv.at - tLast) / 3.6e6);
+    const s = Math.max(lv.now, spill - drainCmH * hrs);
+    cache.set(spill, s);
+    return s;
+  };
+}
+
+// Kumulative Versickerung (cm) nach `hrs` Stunden Wasser auf der Zelle
+// (Philip): S*sqrt(t) + kf*t, Sorptivitaet S = sqrt(2*kf*Saugspannung*Porenraum).
+function infiltratedCm(s: Soil, hrs: number): number {
+  const kf = s.kf_m_per_h * 100;
+  const sorp = Math.sqrt(2 * kf * s.suction_m * 100 * s.porosity);
+  return sorp * Math.sqrt(hrs) + kf * hrs;
+}
+
+// Zeitpunkt (ms), ab dem auf einer Zelle (Ueberlaufhoehe `spill`, Gelaende `z`,
+// cm NHN) Wasser steht; Infinity = nie (erreicht oder ganz versickert).
+// Ohne Boden: sobald der Wasserstand die Ueberlaufhoehe erreicht. Mit Boden
+// schluckt der Porenraum ueber dem Grundwasser erst Wasser: Es steht, sobald die
+// Tiefe die bisherige Versickerung (hoechstens den Porenraum) uebersteigt, also
+// sobald das Wasser schneller steigt, als der Boden versickert. Gezaehlt wird
+// nur Zeit mit Verbindung zum Strom. Grundwasser = mittlerer Wasserstand der
+// `gw_days` Tage vor dem ersten Kontakt (folgt der Elbe gedaempft). Zellen, die
+// schon zu Beginn der Reihe nass sind, gelten als gesaettigt. Je (spill, z)
+// gecacht; haengt nur von der Kurve ab, nicht vom Zeitpunkt.
+function pondFn(L: Level, soil: Soil | null) {
+  const n = L.t.length;
+  const pre = [0];
+  for (const x of L.v) pre.push(pre[pre.length - 1] + x);
+  const firstAtLeast = (arr: number[], x: number) => {
+    let lo = 0;
+    let hi = arr.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (arr[mid] >= x) hi = mid;
+      else lo = mid + 1;
+    }
+    return lo;
+  };
+  const cache = new Map<number, number>();
+  return (spill: number, z: number): number => {
+    const key = (spill + 32768) * 65536 + (z + 32768);
+    const hit = cache.get(key);
+    if (hit != null) return hit;
+    const i = firstAtLeast(L.runMax, spill);
+    let res = Infinity;
+    if (i < n) {
+      // runMax[i-1] < spill <= v[i] -> Kreuzung linear interpolieren
+      const reach =
+        i > 0
+          ? L.t[i - 1] + ((spill - L.v[i - 1]) / (L.v[i] - L.v[i - 1])) * (L.t[i] - L.t[i - 1])
+          : L.t[0];
+      res = reach;
+      if (soil && i > 0) {
+        const a = firstAtLeast(L.t, reach - soil.gw_days * 864e5);
+        const gw = (pre[i] - pre[a]) / Math.max(i - a, 1);
+        const cap = soil.porosity * Math.min(Math.max(z - gw, 0), soil.max_depth_m * 100);
+        if (cap > 0) {
+          res = Infinity;
+          let wetH = 0;
+          let prev = reach;
+          for (let k = i; k < n; k++) {
+            if (L.v[k] >= spill) {
+              wetH += (L.t[k] - prev) / 3.6e6;
+              if (wetH > 0 && L.v[k] - z >= Math.min(infiltratedCm(soil, wetH), cap)) {
+                res = L.t[k];
+                break;
+              }
+            }
+            prev = L.t[k];
+          }
+        }
+      }
+    }
+    cache.set(key, res);
+    return res;
+  };
+}
+
+// Wasser je Fliesszeit: Eine Zelle, die `lag` Minuten Fliessweg vom Strom
+// entfernt liegt, sieht den Wasserstand von vor `lag` Minuten (laufendes
+// Maximum, Spiegel, Versickerung). Je Fliesszeit gecacht (ganze Minuten).
+interface Water {
+  max: number;
+  surface: (spill: number) => number;
+  /** Steht Wasser auf der Zelle (erreicht und nicht mehr vom Boden geschluckt)? */
+  wet: (spill: number, z: number) => boolean;
+  /** Erreicht, aber bisher ganz im Boden versickert. */
+  soaking: (spill: number, z: number) => boolean;
+}
+
+function waterFn(L: Level, when: number, drainCmH: number, pond: (s: number, z: number) => number) {
+  const cache = new Map<number, Water>();
+  return (lag: number): Water => {
+    let w = cache.get(lag);
+    if (!w) {
+      const lv = levelAt(L, when - lag * 60_000);
+      const max = lv.max;
+      w = {
+        max,
+        surface: surfaceFn(L, lv, drainCmH),
+        wet: (sp, z) => sp <= max && pond(sp, z) <= lv.at,
+        soaking: (sp, z) => sp <= max && pond(sp, z) > lv.at,
+      };
+      cache.set(lag, w);
+    }
+    return w;
+  };
+}
+
+// Wassertiefe (cm) ueber der Sohle einer Strom-Zelle; <= 0 = trockengefallener
+// Elbstrand. null ohne Sohlhoehe (alte Assets). Rinnen-Zellen (Wasserquelle,
+// ohne Ueberlaufhoehe) sind mit dem Strom verbunden: Spiegel = Wasserstand.
+function bedDepth(g: Grid, i: number, wa: Water): number | null {
+  const z = g.z[i];
+  if (z === g.a.nodata) return null;
+  const sp = g.spill[i] === g.a.nodata ? z : g.spill[i];
+  return sp <= wa.max ? wa.surface(sp) - z : 0;
+}
+
+
+// Fliesszeit (min) am Gebaeude: Zelle unter dem Grundriss-Schwerpunkt.
+function buildingLag(g: Grid, ring: [number, number][]): number {
+  if (!g.lag || !ring.length) return 0;
+  const cx = ring.reduce((s, p) => s + p[0], 0) / ring.length;
+  const cy = ring.reduce((s, p) => s + p[1], 0) / ring.length;
+  const col = Math.min(g.a.width - 1, Math.max(0, Math.floor(cx / g.a.cell_m)));
+  const row = Math.min(g.a.height - 1, Math.max(0, g.a.height - 1 - Math.floor(cy / g.a.cell_m)));
+  return g.lag[row * g.a.width + col];
+}
+
+// Blaustufen fuer 0..MAX_DEPTH_CM (hell -> dunkel).
+const RAMP: [number, number, number][] = [
+  [198, 225, 245],
+  [107, 174, 214],
+  [33, 113, 181],
+  [8, 48, 107],
+];
+function depthRgb(cm: number): [number, number, number] {
+  const x = (Math.min(Math.max(cm, 0), MAX_DEPTH_CM) / MAX_DEPTH_CM) * (RAMP.length - 1);
+  const i = Math.min(Math.floor(x), RAMP.length - 2);
+  const f = x - i;
+  const a = RAMP[i];
+  const b = RAMP[i + 1];
+  return [0, 1, 2].map((k) => Math.round(a[k] + f * (b[k] - a[k]))) as [
+    number,
+    number,
+    number,
+  ];
+}
+const css = ([r, g, b]: [number, number, number]) => `rgb(${r},${g},${b})`;
+
+// Kartenstile fuer den Gelaende-Hintergrund (Wasser wird immer darueber gelegt).
+export type MapStyle = "hoehe" | "satellit" | "atlas";
+export const MAP_STYLES: { key: MapStyle; label: string; title: string }[] = [
+  { key: "hoehe", label: "Höhen", title: "Höhenstufen grün → gelb → braun, mit Schummerung" },
+  { key: "satellit", label: "Satellit", title: "Luftbild (DOP, LGV Hamburg)" },
+  { key: "atlas", label: "Atlas", title: "Heller Kartenstil mit 1-m-Höhenlinien" },
+];
+const isStyle = (v: unknown): v is MapStyle => MAP_STYLES.some((m) => m.key === v);
+
+type Rgb = [number, number, number];
+
+function ramp(stops: [number, Rgb][], x: number): Rgb {
+  if (x <= stops[0][0]) return stops[0][1];
+  for (let k = 1; k < stops.length; k++) {
+    const [x1, c1] = stops[k];
+    if (x <= x1) {
+      const [x0, c0] = stops[k - 1];
+      const f = (x - x0) / (x1 - x0);
+      return [0, 1, 2].map((j) => c0[j] + f * (c1[j] - c0[j])) as Rgb;
+    }
+  }
+  return stops[stops.length - 1][1];
+}
+
+// Hoehenstufen in cm NHN (Vorland ~1-4 m, Sommerdeich ~4-5 m, Hauptdeich ~8 m).
+const HYPSO: [number, Rgb][] = [
+  [0, [62, 134, 92]],
+  [200, [118, 176, 104]],
+  [350, [196, 214, 136]],
+  [450, [232, 214, 150]],
+  [600, [196, 150, 100]],
+  [850, [150, 112, 84]],
+];
+const CONTOUR_CM = 100;
+const SAND: Rgb = [226, 204, 150];
+
+function landRgb(style: MapStyle, z: number, s: number, edge: boolean): Rgb {
+  const light = s / 255;
+  if (style === "atlas") {
+    const k = 0.9 + 0.12 * light;
+    const c: Rgb = edge ? [196, 184, 160] : [243, 239, 228];
+    return [c[0] * k, c[1] * k, c[2] * k];
+  }
+  const base = ramp(HYPSO, z);
+  const k = 0.55 + 0.6 * light;
+  return [base[0] * k, base[1] * k, base[2] * k];
+}
+
+function paint(
+  ctx: CanvasRenderingContext2D,
+  g: Grid,
+  water: (lag: number) => Water,
+  dark: boolean,
+  style: MapStyle,
+): void {
+  const { width: w, height: h, nodata } = g.a;
+  const img = ctx.createImageData(w, h);
+  const px = img.data;
+  const atlas = style === "atlas";
+  // Satellit: nur das Hochwasser auf das Luftbild legen, Rest transparent.
+  const photo = style === "satellit";
+  const river: number[] = atlas ? [170, 211, 223] : [120, 172, 214];
+  const other: number[] = atlas ? [190, 222, 232] : [150, 190, 220];
+  const sand: number[] = atlas ? [240, 226, 190] : SAND;
+  const dim = dark ? 0.62 : 1;
+  const band = (v: number) => Math.floor(v / CONTOUR_CM);
+  for (let i = 0; i < w * h; i++) {
+    const o = i * 4;
+    let rgb: number[];
+    let alpha = 255;
+    const bed =
+      g.cls[i] === RIVER ? bedDepth(g, i, water(g.lag ? g.lag[i] : 0)) : null;
+    if (bed != null) {
+      // Strom mit Sohle: nass -> Tiefe ueber der Sohle auf derselben Blauskala
+      // wie das Gelaende (sonst wirkt ein tiefer Priel flacher als die
+      // ueberflutete Wiese), trocken -> Strand (auch auf dem Luftbild, das
+      // einen anderen Tidestand zeigt).
+      let ground = sand;
+      if (!atlas && !photo) {
+        const k = 0.75 + 0.35 * (g.shade[i] / 255);
+        ground = sand.map((c) => Math.min(255, c * k));
+      }
+      if (bed < 1) {
+        rgb = ground;
+        if (photo) alpha = 210;
+      } else if (photo) {
+        rgb = depthRgb(bed);
+        alpha = 200;
+      } else {
+        const c = depthRgb(bed);
+        rgb = [0, 1, 2].map((j) => c[j] * 0.8 + ground[j] * 0.2);
+      }
+    } else if (photo) {
+      alpha = 0;
+      rgb = [0, 0, 0];
+      const sp = g.spill[i];
+      const wa = water(g.lag ? g.lag[i] : 0);
+      if (g.cls[i] === LAND && sp !== nodata && wa.wet(sp, g.z[i])) {
+        const d = wa.surface(sp) - g.z[i];
+        if (d >= 1) {
+          rgb = depthRgb(d);
+          alpha = 200;
+        }
+      }
+    } else if (g.cls[i] === RIVER) rgb = river;
+    else if (g.cls[i] !== LAND) rgb = other;
+    else {
+      const s = g.shade[i];
+      const z = g.z[i];
+      let edge = false;
+      if (atlas) {
+        const r = i % w < w - 1 ? g.z[i + 1] : nodata;
+        const d = i + w < w * h ? g.z[i + w] : nodata;
+        edge =
+          (r !== nodata && band(r) !== band(z)) || (d !== nodata && band(d) !== band(z));
+      }
+      rgb = landRgb(style, z, s, edge);
+      const sp = g.spill[i];
+      const wa = water(g.lag ? g.lag[i] : 0);
+      if (sp !== nodata && wa.wet(sp, z)) {
+        const d = wa.surface(sp) - z;
+        if (d >= 1) {
+          const c = depthRgb(d);
+          const k = 0.8;
+          rgb = [0, 1, 2].map((j) => c[j] * k + rgb[j] * (1 - k));
+        }
+      }
+    }
+    px[o] = rgb[0] * dim;
+    px[o + 1] = rgb[1] * dim;
+    px[o + 2] = rgb[2] * dim;
+    px[o + 3] = alpha;
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+const fmtDateYear = (ms: number) =>
+  new Intl.DateTimeFormat("de-DE", {
+    timeZone: "Europe/Berlin",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  })
+    .format(ms)
+    .replace(",", "");
+
+interface ScenarioLevel {
+  level: Level;
+  peak: number;
+  badge: string;
+  text: string;
+}
+
+// Top-Sturmflut: echte Over-Kurve bis zum Scheitel. Sturmflut-Stufe: Kurve des
+// Ereignisses mit dem naechstgelegenen Scheitel, so verschoben, dass der
+// Scheitel genau auf der Stufe liegt (Szenario, keine Messung).
+function scenarioLevel(
+  s: Scenario | null,
+  events: SurgeEvent[],
+  gaugeZero: number,
+): ScenarioLevel | null {
+  if (!s || !events.length) return null;
+  if (s.kind === "event") {
+    const ev = events.find((e) => e.rank === s.rank);
+    const level = ev && buildEventLevel(ev, gaugeZero);
+    if (!ev || !level) return null;
+    const peak = Date.parse(ev.peak);
+    return {
+      level,
+      peak,
+      badge: `#${ev.rank} ${ev.label}`,
+      text: `Scheitel ${fmtDateYear(peak)} Uhr · ${Math.round(ev.peak_cm)} cm · Messung`,
+    };
+  }
+  const ev = events.reduce((b, e) =>
+    Math.abs(e.peak_cm - s.cm) < Math.abs(b.peak_cm - s.cm) ? e : b,
+  );
+  const shift = s.cm - ev.peak_cm;
+  const level = buildEventLevel(ev, gaugeZero, shift);
+  if (!level) return null;
+  return {
+    level,
+    peak: Date.parse(ev.peak),
+    badge: "Szenario",
+    text: `${s.stufe} ${Math.round(s.cm)} cm am Scheitel`,
+  };
+}
+
+export default function OverhakenMap({
+  data,
+  dark,
+}: {
+  data: Payload;
+  dark: boolean;
+}) {
+  const [grid, setGrid] = useState<Grid | null>(null);
+  const [missing, setMissing] = useState(false);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const frame = useRef<HTMLDivElement>(null);
+  const cursor = useCursor();
+  const [chosenStyle, setStyle] = useState<MapStyle>(() => {
+    try {
+      const v = localStorage.getItem("overhaken-style");
+      if (isStyle(v)) return v;
+    } catch {
+      // ohne Speicher: Standardstil
+    }
+    return "satellit";
+  });
+  const chooseStyle = (v: MapStyle) => {
+    setStyle(v);
+    try {
+      localStorage.setItem("overhaken-style", v);
+    } catch {
+      // ignorieren
+    }
+  };
+
+  useEffect(() => {
+    fetch(ASSET_URL)
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      })
+      .then((a: Asset) => setGrid(decode(a)))
+      .catch(() => setMissing(true));
+  }, []);
+
+  const [events, setEvents] = useState<SurgeEvent[]>([]);
+  useEffect(() => {
+    fetch(EVENTS_URL)
+      .then((r) => (r.ok ? r.json() : { events: [] }))
+      .then((j: { events?: SurgeEvent[] }) => setEvents(j.events ?? []))
+      .catch(() => setEvents([]));
+  }, []);
+
+  // Klick auf eine Sturmflut-Linie im Chart: Ereignis-/Szenario-Kurve statt der
+  // Vorhersage, Zeitpunkt = Scheitel.
+  const scen = useMemo(
+    () => (grid ? scenarioLevel(cursor.scenario, events, grid.a.gauge_zero_m_nhn) : null),
+    [cursor.scenario, events, grid],
+  );
+  const forecastLevel = useMemo(
+    () => (grid ? buildLevel(data, grid.a.gauge_zero_m_nhn) : null),
+    [data, grid],
+  );
+  const level = scen?.level ?? forecastLevel;
+
+  const [clock, setClock] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setClock(Date.now()), 60_000);
+    return () => clearInterval(id);
+  }, []);
+
+  // Ein Klick ins Diagramm fixiert den Zeitpunkt; Hover im Diagramm aendert ihn
+  // dann nicht mehr, damit man auf der Karte in Ruhe die Tiefen abfahren kann.
+  const source: "hover" | "pinned" | "now" | "scenario" = scen
+    ? "scenario"
+    : cursor.pinned != null
+      ? "pinned"
+      : cursor.hover != null
+        ? "hover"
+        : "now";
+  const when = scen ? scen.peak : (cursor.pinned ?? cursor.hover ?? clock);
+
+  // Mauszeiger ueber der Karte: Position in % des Rahmens (fuer die Anzeige)
+  // und in % der (gezoomten) Karte (ax/ay, fuer die Rasterzelle).
+  const [probe, setProbe] = useState<{ fx: number; fy: number; ax: number; ay: number } | null>(
+    null,
+  );
+  const lv = level ? levelAt(level, when) : null;
+  const drainCmH = (grid?.a.drain_m_per_h ?? 0) * 100;
+  const soil = grid?.a.soil ?? null;
+  // Zeitunabhaengig je Kurve: wann auf einer Zelle Wasser steht.
+  const pond = useMemo(() => (level ? pondFn(level, soil) : null), [level, soil]);
+  const water = useMemo(
+    () => (level && lv && pond ? waterFn(level, lv.at, drainCmH, pond) : null),
+    // lv ist aus level/when abgeleitet; at (ms) reicht als Abhaengigkeit.
+    [level, lv?.at, drainCmH, pond],
+  );
+
+  const zoom = useZoom(frame, !!(grid && level && lv && water));
+
+  // Ohne Luftbild im Asset (WMS beim Erzeugen nicht erreichbar) waere der
+  // Satellit-Stil leer -> dann Hoehen zeigen.
+  const hasPhoto = !!grid?.a.photo;
+  const style: MapStyle = chosenStyle === "satellit" && grid && !hasPhoto ? "hoehe" : chosenStyle;
+
+  // Hoechstens einmal pro Bildschirmbild neu zeichnen (Hover feuert oefter).
+  useEffect(() => {
+    const ctx = canvas.current?.getContext("2d");
+    if (!ctx || !grid || !water) return;
+    const id = requestAnimationFrame(() => paint(ctx, grid, water, dark, style));
+    return () => cancelAnimationFrame(id);
+  }, [grid, water, dark, style]);
+
+  const bldg = useMemo(() => {
+    if (!grid || !level || !pond) return [];
+    return grid.a.buildings.map((b) => ({
+      ...b,
+      points: b.ring.map(([x, y]) => `${x},${grid.a.height * grid.a.cell_m - y}`).join(" "),
+      // Schwerpunkt (Eckenmittel ohne Schlusspunkt) fuer die Parzellen-Nummer.
+      cx: b.ring.slice(0, -1).reduce((s, [x]) => s + x, 0) / Math.max(b.ring.length - 1, 1),
+      cy:
+        grid.a.height * grid.a.cell_m -
+        b.ring.slice(0, -1).reduce((s, [, y]) => s + y, 0) / Math.max(b.ring.length - 1, 1),
+      lag: buildingLag(grid, b.ring),
+      onset:
+        b.spill_m == null
+          ? null
+          : (() => {
+              const t = pond(Math.round(b.spill_m * 100), Math.round(b.base_m * 100));
+              return Number.isFinite(t) ? t + buildingLag(grid, b.ring) * 60_000 : null;
+            })(),
+    }));
+  }, [grid, level, pond]);
+
+  if (missing) return null;
+  if (!grid || !level || !lv || !water) {
+    return <section className="map-card status">Lade Overhaken-Karte …</section>;
+  }
+
+  const a = grid.a;
+  const wm = a.width * a.cell_m;
+  const hm = a.height * a.cell_m;
+  const gz = a.gauge_zero_m_nhn;
+  const overCm = lv.now - gz * 100;
+  const forecast = lv.at > level.obsEnd;
+  const status = bldg.map((b) => {
+    const wa = water(b.lag);
+    if (b.spill_m == null) return null;
+    if (!wa.wet(Math.round(b.spill_m * 100), Math.round(b.base_m * 100))) return null;
+    const d = wa.surface(b.spill_m * 100) - b.base_m * 100;
+    return d >= 1 ? d : null;
+  });
+  const label = scen
+    ? scen.badge
+    : source === "hover"
+      ? "Mauszeiger"
+      : source === "pinned"
+        ? "fixiert"
+        : "jetzt";
+
+  // Zoom: Beschriftungen behalten ihre Bildschirmgroesse. Parzellen-Nummern
+  // erst, wenn sie sich nicht mehr ueberdecken (>= 1,4 Pixel je Meter).
+  const v = zoom.view;
+  const zoomed = v.k > 1.001;
+  const pxPerM = (zoom.size.w / wm) * v.k;
+  const showParz = pxPerM >= 1.4;
+  const parzFont = 11 / Math.max(pxPerM, 1e-6);
+
+  // Wert an der Mausposition auf der Karte.
+  let probeText: string[] | null = null;
+  if (probe) {
+    const col = Math.min(a.width - 1, Math.floor(probe.ax * a.width));
+    const row = Math.min(a.height - 1, Math.floor(probe.ay * a.height));
+    const i = row * a.width + col;
+    const m = (cm: number) => (cm / 100).toFixed(2).replace(".", ",");
+    const bed = grid.cls[i] === RIVER ? bedDepth(grid, i, water(grid.lag ? grid.lag[i] : 0)) : null;
+    if (bed != null)
+      probeText = [
+        bed >= 1 ? `Elbe / Priel, Wassertiefe ${m(bed)} m` : "Elbstrand trockengefallen",
+        `Sohle ${m(grid.z[i])} m NHN`,
+      ];
+    else if (grid.cls[i] === RIVER) probeText = ["Elbe / Priel"];
+    else if (grid.cls[i] !== LAND) probeText = ["Gewässer"];
+    else {
+      const z = grid.z[i];
+      const sp = grid.spill[i];
+      const lag = grid.lag ? grid.lag[i] : 0;
+      const wa = water(lag);
+      const d = sp !== a.nodata && wa.wet(sp, z) ? wa.surface(sp) - z : 0;
+      const soaking = sp !== a.nodata && wa.soaking(sp, z);
+      probeText = [
+        d >= 1 ? `Wassertiefe ${m(d)} m` : soaking ? "Wasser versickert im Boden" : "trocken",
+        `Gelände ${m(z)} m NHN`,
+      ];
+      if (grid.lag && sp !== a.nodata) probeText.push(`Fließzeit vom Strom ${lag} min`);
+    }
+  }
+
+  return (
+    <section className="map-card">
+      <div className="map-head">
+        <div>
+          <h2>Overhaken zum gewählten Zeitpunkt</h2>
+          <p className="map-when">
+            <span className={`map-src map-src-${source}`}>{label}</span>
+            {scen ? (
+              <>
+                {scen.text}{" "}
+                <button
+                  type="button"
+                  className="chart-btn map-back"
+                  onClick={() => setCursor({ scenario: null })}
+                >
+                  Zurück zur Vorhersage
+                </button>
+              </>
+            ) : (
+              <>
+                {fmtWeekday(lv.at)} {fmtDateShort(lv.at)} {fmtTime(lv.at)} Uhr ·{" "}
+                {forecast ? "Vorhersage" : "Messung"}
+              </>
+            )}
+          </p>
+        </div>
+        <div className="map-styles" role="group" aria-label="Kartenstil">
+          {MAP_STYLES.map((m) => (
+            <button
+              type="button"
+              key={m.key}
+              className={`chart-btn${style === m.key ? " on" : ""}`}
+              aria-pressed={style === m.key}
+              title={
+                m.key === "satellit" && !hasPhoto ? "Luftbild nicht verfügbar" : m.title
+              }
+              disabled={m.key === "satellit" && !hasPhoto}
+              onClick={() => chooseStyle(m.key)}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+        <dl className="map-stats">
+          <div>
+            <dt>Over</dt>
+            <dd>
+              {Math.round(overCm)} cm{" "}
+              <span className="muted">({(lv.now / 100).toFixed(2).replace(".", ",")} m NHN)</span>
+            </dd>
+          </div>
+        </dl>
+      </div>
+      <div
+        ref={frame}
+        className={`map-frame${zoomed ? " zoomed" : ""}`}
+        style={{ aspectRatio: `${wm} / ${hm}`, touchAction: zoomed ? "none" : "pan-y" }}
+        {...zoom.handlers}
+        onMouseMove={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          const px = e.clientX - r.left;
+          const py = e.clientY - r.top;
+          const c = (v: number) => Math.min(Math.max(v, 0), 0.9999);
+          setProbe({
+            fx: c(px / r.width),
+            fy: c(py / r.height),
+            ax: c((px - v.x) / (r.width * v.k)),
+            ay: c((py - v.y) / (r.height * v.k)),
+          });
+        }}
+        onMouseLeave={() => setProbe(null)}
+      >
+        <div
+          className="map-layers"
+          style={{ transform: `translate(${v.x}px, ${v.y}px) scale(${v.k})` }}
+        >
+          {style === "satellit" && a.photo && (
+            <img src={`${import.meta.env.BASE_URL}${a.photo.file}`} alt="" draggable={false} />
+          )}
+          <canvas ref={canvas} width={a.width} height={a.height} />
+          <svg viewBox={`0 0 ${wm} ${hm}`} preserveAspectRatio="none">
+            {bldg.map((b, i) => {
+              const d = status[i];
+              return (
+                <polygon
+                  key={b.alkis_id}
+                  points={b.points}
+                  className={d == null ? "bldg dry" : "bldg wet"}
+                  style={d == null ? undefined : { fill: css(depthRgb(d + 60)) }}
+                >
+                  <title>
+                    {`${!b.parzelle ? `Gebäude ${b.nr}` : /^\d/.test(b.parzelle) ? `Parzelle ${b.parzelle}` : b.parzelle}` +
+                      `${b.address ? ` (${b.address})` : ""}\n` +
+                      `Boden ${b.base_m.toFixed(2)} m NHN\n` +
+                      (d == null
+                        ? "trocken"
+                        : `Wasser ${Math.round(d)} cm über Boden`) +
+                      (b.onset == null
+                        ? "\nim Datenzeitraum nicht erreicht"
+                        : `\nnass ab ${fmtDateShort(b.onset)} ${fmtTime(b.onset)} Uhr`)}
+                  </title>
+                </polygon>
+              );
+            })}
+            {showParz &&
+              bldg.map((b) =>
+                b.parzelle ? (
+                  <text
+                    key={`p-${b.alkis_id}`}
+                    x={b.cx}
+                    y={b.cy}
+                    className="map-parzelle"
+                    style={{ fontSize: parzFont, strokeWidth: parzFont * 0.3 }}
+                  >
+                    {b.parzelle}
+                  </text>
+                ) : null,
+              )}
+            {a.labels.map(([txt, x, y]) => (
+              <text
+                key={txt}
+                x={x}
+                y={hm - y}
+                className="map-label"
+                style={{ fontSize: 13 / v.k, strokeWidth: 3 / v.k }}
+              >
+                {txt}
+              </text>
+            ))}
+          </svg>
+        </div>
+        <div className="map-zoom" onPointerDown={(e) => e.stopPropagation()}>
+          <button
+            type="button"
+            className="chart-btn"
+            aria-label="Hineinzoomen"
+            disabled={v.k >= MAX_ZOOM}
+            onClick={() => zoom.zoomBy(1.6)}
+          >
+            +
+          </button>
+          <button
+            type="button"
+            className="chart-btn"
+            aria-label="Herauszoomen"
+            disabled={!zoomed}
+            onClick={() => zoom.zoomBy(1 / 1.6)}
+          >
+            −
+          </button>
+          {zoomed && (
+            <button
+              type="button"
+              className="chart-btn"
+              aria-label="Ganze Karte"
+              title="Ganze Karte"
+              onClick={zoom.reset}
+            >
+              ⤢
+            </button>
+          )}
+        </div>
+        {style === "satellit" && a.photo && (
+          <span className="map-badge">
+            Satellitenbild {a.photo.credit.match(/\d{4}/)?.[0] ?? ""}
+          </span>
+        )}
+        {probe && probeText && (
+          <div
+            className={`map-probe${probe.fx > 0.6 ? " left" : ""}`}
+            style={{ left: `${probe.fx * 100}%`, top: `${probe.fy * 100}%` }}
+          >
+            {probeText.map((t, k) => (
+              <div key={k} className={k ? "muted" : undefined}>
+                {t}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+      <div className="map-foot">
+        <span className="map-ramp" aria-hidden="true">
+          {[0, 50, 100, 150, 200, 250].map((c) => (
+            <i key={c} style={{ background: css(depthRgb(c)) }} />
+          ))}
+        </span>
+        <span>Wassertiefe 0 – 2,5 m</span>
+        {grid.hasBed && (
+          <span>
+            <i className="map-swatch" style={{ background: css(SAND) }} /> Elbstrand
+            trocken
+          </span>
+        )}
+        <span className="muted">
+          Mit der Maus über das Diagramm fahren; ein Klick fixiert den
+          Zeitpunkt (nächster Klick löst ihn), dann zeigt die Maus auf der Karte die
+          Wassertiefe.
+          <br />
+          Annahme: Wasser
+          fließt mit {String(a.flow_m_s ?? 0).replace(".", ",")} m/s vom Strom über schon
+          nasse Flächen;
+          Stauwasser in Senken versickert mit {Math.round(drainCmH)} cm/h
+          (Sandboden, angenommen).
+          {soil && (
+            <>
+              {" "}
+              Trockener Sandboden schluckt beim Auflauf erst Wasser (
+              {String(Math.round(soil.kf_m_per_h * 1000) / 10).replace(".", ",")} cm/h,
+              Bodenprofil LGV); dünne Wasserfilme am Rand versickern.
+            </>
+          )}
+          <br />
+          Geodaten:{" "}
+          <a href="https://suche.transparenz.hamburg.de/dataset/digitales-hoehenmodell-hamburg-dgm-16" target="_blank" rel="noreferrer">
+            DGM1 2022
+          </a>
+          ,{" "}
+          <a href="https://suche.transparenz.hamburg.de/dataset/3d-gebaeudemodell-lod2-de-hamburg2" target="_blank" rel="noreferrer">
+            LoD2-DE 2026
+          </a>
+          ,{" "}
+          <a href="https://suche.transparenz.hamburg.de/dataset/luftbilder-hamburg-dop-zeitreihe-belaubt3" target="_blank" rel="noreferrer">
+            DOP 2024
+          </a>{" "}
+          © Freie und Hansestadt Hamburg, LGV,{" "}
+          <a href="https://www.govdata.de/dl-de/by-2-0" target="_blank" rel="noreferrer">
+            dl-de/by-2.0
+          </a>
+          , verändert
+          {grid.hasBed && (
+            <>
+              ; Flussbett{" "}
+              <a href="https://www.portal-tideelbe.de/" target="_blank" rel="noreferrer">
+                DGM-W 2022
+              </a>{" "}
+              © WSV,{" "}
+              <a href="https://www.govdata.de/dl-de/zero-2-0" target="_blank" rel="noreferrer">
+                dl-de/zero-2.0
+              </a>
+            </>
+          )}
+          .
+        </span>
+      </div>
+    </section>
+  );
+}

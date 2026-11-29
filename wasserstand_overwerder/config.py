@@ -21,8 +21,8 @@ PEGELONLINE_STATIONS = {
 # ZIP mit CSV (timestamp;value). Zeitstempel in gesetzlicher Zeit (MEZ/MESZ),
 # Werte in cm ueber PNP. Nur fuer WSV-Pegel verfuegbar; HPA-Pegel wie
 # HAMBURG ST. PAULI sind NICHT im Archiv (nur rollierende 31 Tage per REST).
-PEGELONLINE_WEB_BASE = "https://www.pegelonline.wsv.de/gast"
-PEGELONLINE_HISTORY_PARAMETER = "WASSERSTAND ROHDATEN"
+PEGELONLINE_WEB_BASE = "https://pegelonline.wsv.de/gast"
+PEGELONLINE_HISTORY_PARAMETER = "W"
 # Stations-UUIDs (identisch mit REST-API-v2-"uuid") fuer das Langzeitarchiv.
 PEGELONLINE_STATION_UUIDS = {
     "zollenspieker": "3de8ea26-ab29-4e46-adad-06198ba2e0b7",
@@ -113,6 +113,19 @@ STURMFLUT_SCHEITEL_CM = {
     5: (1060, "Dez. 2023"),
     10: (1008, "Emma 2008"),
 }
+# Scheitelzeitpunkte dazu (gesetzliche Zeit Europe/Berlin, aus
+# docs/TOP_10_STURMFLUTEN.md); fuer die Ereignis-Kurven der Overhaken-Karte
+# (export_surge_events.py -> web/public/surge_events.json).
+STURMFLUT_SCHEITEL_ZEIT = {
+    1: "2013-12-06 06:31",
+    3: "2007-11-09 15:51",
+    5: "2023-12-22 11:05",
+    10: "2008-03-01 19:50",
+}
+# Ausschnitt je Ereignis: so lange vor dem Scheitel, dass Vortiden und
+# Versickerung in der Karte stimmen, und kurz danach.
+SURGE_EVENT_BEFORE_H = 72
+SURGE_EVENT_AFTER_H = 6
 
 HTTP_TIMEOUT = 30  # Sekunden
 USER_AGENT = "wasserstandvorhersage-overwerder/0.1 (github.com/aaronspring)"
@@ -129,38 +142,109 @@ DGM1_URL = (
     "https://archiv.transparenz.hamburg.de/hmbtgarchive/HMDK/"
     "dgm1_hh_2022-04-30_258334_snap_1.zip"
 )
+# Flussbett: DGM-W 2022 Unter- und Aussenelbe (WSV/WSA Elbe-Nordsee, Laserscan
+# + Faecherecholot, 1-m-Raster, EPSG:25832, m NHN/DHHN2016), eine 2,4-GB-GeoTIFF
+# (128er-Bloecke) auf kuestendaten.de; gelesen wird per HTTP-Range nur der
+# Ausschnitt. Fuellt die Elbe-Luecke des DGM1 (dort Wasserlinie der Befliegung,
+# etwa halbe Tide), damit die Karte bei Niedrigwasser den trockenfallenden
+# Elbstrand zeigt. Lizenz: Datenlizenz Deutschland - Zero 2.0.
+DGMW_URL = (
+    "https://www.kuestendaten.de/media/zdm/portaltideelbe/Allgemeine_Informationen/"
+    "Archiv/GIS/DGM-W_Unterelbe_2022_1x1m/Geotiff/"
+    "DGM-W_2022_Unter-_und_Aussenelbe_GeoTiff_1x1m.tif"
+)
+# Wasserquelle der Ueberlaufhoehe: Fahrrinne/Strom = Flussbett unter dieser
+# Hoehe (m NHN). Liegt unter NTnw an Over (-1,88 m NHN), fuehrt also bei jeder
+# Tide Wasser; alles darueber faellt je nach Wasserstand trocken.
+ELBE_RINNE_MAX_M_NHN = -2.5
 # Modellausschnitt (EPSG:25832): Overwerder Vorland zwischen Hauptdeich und
 # Elbe samt Strom als Wasserquelle.
 INUNDATION_BBOX = (572400.0, 5919900.0, 574800.0, 5922200.0)
-# Auswerteflaeche Kleingarten Overhaken / Siedlung Overwerder (Vorland
-# stromseitig des Overwerder Hauptdeichs; grob, per --area-bbox anpassbar).
-OVERHAKEN_BBOX = (572900.0, 5920400.0, 574300.0, 5921800.0)
+# Auswerteflaeche: Huetten 100-141 des Freizeit-, Sport- und Gartenvereins
+# Overhaken e. V. (zwischen Priel und Overwerder Hauptdeich, um 53.4356 N /
+# 10.1067 E). Gebaeude der Web-Karte werden nur hier ausgewertet.
+OVERHAKEN_BBOX = (573390.0, 5921160.0, 573600.0, 5921420.0)
+# Parzellen-Nummern der Kolonie laut Lageplan-Schild am Vereinsgelaende
+# (Foto Nov. 2026), je LoD2-Gebaeude ueber die ALKIS-Kennung (die laufende
+# Nummer ``nr`` aendert sich, wenn Gebaeude hinzukommen). Zuordnung: rosa
+# Haeuser des Plans per Farbe erkannt, affin + Thin-Plate-Spline auf die
+# LoD2-Schwerpunkte gelegt (Median-Abstand ~2 m), am Luftbild geprueft. Nur
+# diese Gebaeude zeigt die Web-Karte. Ohne LoD2-Gebaeude (Rasen im DOP 2024 /
+# nur Schuppen): 116, 133 und je ein zweites Haus auf
+# 119 und 126. Ein Gebaeude kann mehrere Parzellen tragen (102/103, 130-132);
+# Schuppen (zweites Gebaeude auf 114, Garage) sind bewusst nicht eingetragen.
+# 136 (Wohnwagen) fehlt in LoD2 und ist als Grundriss aus dem DOP 2024
+# nachgezeichnet (OVERHAKEN_MANUELLE_GEBAEUDE). Das oestliche der beiden
+# LoD2-Gebaeude auf 124 (DEHHALKAn0006JIM) ist ein Nebengebaeude -> entfaellt.
+OVERHAKEN_PARZELLEN = {
+    "manuell-136": "136",
+    "DEHHALKAn0006IVU": "Pumpenhaus",
+    "DEHHALKAn0006IAL": "101",
+    "DEHHALKAn0006JGI": "102/103",
+    "DEHHALKAn0006IjI": "104",
+    "DEHHALKAn0006I87": "105",
+    "DEHHALKAn0006HzK": "106",
+    "DEHHALKAn0006I9p": "107",
+    "DEHHALKAn0006HyW": "108",
+    "DEHHALKAn0006I5I": "109",
+    "DEHHALKAn0006Il7": "110",
+    "DEHHALKAn0006Isn": "111",
+    "DEHHALKAn0006JBq": "112",
+    "DEHHALKAn0006J0u": "113",
+    "DEHHALKAn0006I8G": "114",
+    "DEHHALKAn0006IFR": "115",
+    "DEHHALKAn0006IuD": "117",
+    "DEHHALKAn0006JAw": "118",
+    "DEHHALKAn0006J2K": "119",
+    "DEHHALKAn0006Imp": "120",
+    "DEHHALKAn0006IlO": "121",
+    "DEHHALKAn0006JIP": "122",
+    "DEHHALKAn0006I5b": "123",
+    "DEHHALKAn0006ItW": "124",
+    "DEHHALKAn0006JGG": "125",
+    "DEHHALKAn0006IvS": "126",
+    "DEHHALKAn0006IGC": "100",
+    "DEHHALKAn0006J7b": "128",
+    "DEHHALKAn0006JHu": "129",
+    "DEHHALKAn0006Igh": "130-132",
+    "DEHHALKAn0006J50": "134",
+    "DEHHALKAn0006I8U": "135",
+    "DEHHALKAn0006I22": "137",
+    "DEHHALKAn0006IyH": "138",
+    "DEHHALKAn0006Idn": "139",
+    "DEHHALKAn0006JBD": "140",
+    "DEHHALKAn0006Ip9": "141",
+}
+# Gebaeude ohne LoD2-Grundriss, aus dem Luftbild (DOP 2024) nachgezeichnet:
+# Kennung -> Ecken (EPSG:25832). Bodenhoehe = tiefste DGM1-Zelle im Grundriss.
+OVERHAKEN_MANUELLE_GEBAEUDE = {
+    "manuell-136": (  # Wohnwagen suedlich von 137
+        (573428.6, 5921319.6),
+        (573431.8, 5921320.6),
+        (573433.0, 5921317.4),
+        (573429.8, 5921316.4),
+    ),
+}
 # Zellen mit Ueberlaufhoehe darunter liegen stromseitig des Overwerder
 # Hauptdeichs (Kronenhoehe im DGM1 >= 8 m NHN); dahinter gilt als geschuetzt.
 VORLAND_MAX_SPILL_M = 7.0
-# Kartenausschnitt der Grafiken (EPSG:25832) und Querprofil A -> B senkrecht zum
-# Hauptdeich durch Overhaken (Elbe -> Parzellen -> Hauptdeich -> Hohendeicher See).
-INUNDATION_VIEW = (572700.0, 5920200.0, 574500.0, 5922000.0)
-INUNDATION_PROFILE = ((573224.4, 5920979.6), (573879.6, 5921500.4))
-# Beschriftungen: Karte (Text, x, y) und Profil (Text, Distanz ab A in m).
+# Ausschnitt der Web-Karte (EPSG:25832): Kolonie plus Elbe im Westen. Der
+# Modellausschnitt (INUNDATION_BBOX) bleibt gross, damit die Wasserwege stimmen.
+INUNDATION_VIEW = (573180.0, 5921080.0, 573720.0, 5921500.0)
+# Beschriftungen der Web-Karte (Text, x, y).
 INUNDATION_MAP_LABELS = (
-    ("Elbe", 572900.0, 5920250.0),
-    ("Overhaken", 573250.0, 5921150.0),
-    ("Hauptdeich", 573790.0, 5921450.0),
-    ("Hohendeicher See", 573900.0, 5921850.0),
+    ("Elbe", 573215.0, 5921300.0),
+    ("Priel", 573400.0, 5921190.0),
+    ("Overhaken", 573420.0, 5921440.0),
+    ("Hauptdeich", 573660.0, 5921330.0),
 )
-INUNDATION_PROFILE_LABELS = (
-    ("Elbe", 80),
-    ("Sommer-\ndeich", 180),
-    ("Senke", 255),
-    ("Parzellen\nOverhaken", 420),
-    ("Hauptdeich", 555),
-    ("Hohendeicher\nSee", 720),
-)
-# Ablauf von Stauwasser aus Senken (Siele/Versickerung), m/h. 0 = Wasser bleibt
-# bis zur Ueberlaufhoehe stehen; unbekannt, per --drain-cm-h variierbar.
-INUNDATION_DRAIN_M_PER_H = 0.0
-# Bodenspeicher beim Auflauf (inundation.py --soil, Default aus).
+# Versickerung von Stauwasser aus Senken, m/h (0 = bleibt bis zur
+# Ueberlaufhoehe stehen). 10 cm/h: sandiges Vorland, untere Spanne fuer Sand,
+# da das Grundwasser hoch steht; angenommen, keine Messung.
+INUNDATION_DRAIN_M_PER_H = 0.10
+# Bodenspeicher beim Auflauf (Web-Karte): Trockener Boden schluckt erst
+# Wasser; Oberflaechenwasser steht, wenn der Anstieg die Versickerung
+# uebersteigt (docs/INUNDATION.md).
 # Bodenprofil 3488 des LGV Hamburg (WFS HH_WFS_Bodenkunde, Typen
 # app:bodenkunde_profil/_horizont): Pürckhauer-Bohrung vom 28.09.1988 mitten
 # in Overhaken (573225/5921586, 4,0 m NN, Wiese, Senkenbereich), beschrieben
@@ -193,6 +277,16 @@ SOIL_MAX_DEPTH_M = 2.0
 # viele Tage vor der Sturmtide (Tide selbst ist nach wenigen Metern im Sand
 # weggedaempft, mehrtaegiger Windstau nicht).
 SOIL_GW_DAYS = 3.0
+# Fliessgeschwindigkeit beim flachen Ueberstroemen von Wiese/Parzellen (Manning:
+# h 0,3 m, n 0,05, Gefaelle 1 promille -> ~0,3 m/s). Verzoegerung je Zelle =
+# Fliessweg vom Strom / v (inundation.travel_distance).
+INUNDATION_FLOW_M_S = 0.3
+# Luftbild (DOP, belaubt) fuer den Satelliten-Stil der Web-Karte: LGV-WMS
+# Zeitreihe, Jahr per TIME. 2022 stammt von Pleiades (geschlossene Lizenz) ->
+# nur LGV-Befliegungen verwenden. Datenlizenz Deutschland - Namensnennung 2.0.
+DOP_WMS_URL = "https://geodienste.hamburg.de/wms_dop_zeitreihe_belaubt"
+DOP_WMS_LAYER = "dop_zeitreihe_belaubt"
+DOP_YEAR = 2024
 # 3D-Gebaeudemodell LoD2-DE Hamburg 2026 (CityGML-Kacheln 1x1 km, 630 MB ZIP),
 # fuer Grundrisse, Bodenhoehen und (wo vorhanden) Hausnummern der Gebaeude.
 LOD2_URL = (

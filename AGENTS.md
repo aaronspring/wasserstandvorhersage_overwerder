@@ -25,15 +25,15 @@ wasserstand_overwerder/
   ghissues.py     schlanker GitHub-Issues-Client (REST) fuer die Alarm-Issues
   plot.py         matplotlib-Plot
   webexport.py    baut data.json fuer die Web-App (netzfrei, build_payload)
-  inundation.py   DGM1 (LGV) laden + Ueberlauf-/Ueberflutungs-Zeitpunkte je 1-m-Zelle
-  inundation_plot.py Grafiken dazu (Uebersicht, Gelaende, Querprofil, Verlauf, Gebaeude, GIF)
-  buildings.py    LoD2-Gebaeude (LGV): Grundriss, Bodenhoehe, Hausnr., Ueberflutung je Gebaeude
+  inundation.py   DGM1 (LGV) laden, Ueberlaufhoehe + Fliessweg je Rasterzelle
+  buildings.py    LoD2-Gebaeude (LGV): Grundriss, Bodenhoehe, Hausnr., Ueberlaufhoehe
+  inundation_web.py Gelaende-Asset (web/public/overhaken.json) fuer die Web-Karte
 calibrate.py      CLI: fittet tau/Gewichte/Offset gegen Pegel Over -> params.json
 forecast.py       CLI: erzeugt out/overwerder_forecast.{csv,png}; --explore
 analyse_sturmfluten.py CLI: Sturmflut-EDA (Haeufigkeit/Saison/Trend) -> docs/sturmflut_*.png
 export_web.py     CLI: erzeugt web/public/data.json (BSH + PEGELONLINE) fuers Frontend
 alert_issues.py   CLI: liest data.json, legt/aktualisiert Ueberflutungs-Issues (GitHub)
-inundation.py     CLI: Ueberflutungsbeginn/-dauer/-tiefe Overhaken -> out/inundation/
+inundation.py     CLI: Gelaende-Asset der Overhaken-Karte -> web/public/overhaken.json
 build_history.py  CLI: voller Backfill des jaehrl. Parquet-Archivs (einmalig)
 update_history.py CLI: inkrementelles Monatsupdate (nur juengste year=YYYY -> HF)
 web/              React+Vite+TS Single-Page-App (Recharts), Deploy nach GitHub Pages
@@ -42,9 +42,9 @@ tests/test_sturmflut.py  Synthetik-Tests fuer Thw/Klassifikation/Trend (netzwerk
 tests/test_webexport.py  Struktur-Tests fuer data.json (netzwerkfrei)
 tests/test_history.py    Parsing/Parquet-Tests fuers Archiv (netzwerkfrei)
 tests/test_hfhub.py      Dataset-Card/Upload-Pattern-Tests (netzwerkfrei)
+tests/test_surge_events.py Ereignis-Kurven fuer die Karte (netzwerkfrei)
 tests/test_alerts.py     Event-Erkennung + Issue-Abgleich (plan), netzwerkfrei
-tests/test_inundation.py Ueberlaufhoehe/Zeitpunkte auf Synthetik-Gelaende, netzwerkfrei
-tests/test_buildings.py  Mini-CityGML + Gebaeude-Ueberflutung, netzwerkfrei
+tests/test_inundation.py Flussbett (DGM-W), Ueberlaufhoehe, Bodenparameter (netzfrei)
 ```
 
 Die Web-App ist statisch: `export_web.py` schreibt `data.json`, das React-Frontend
@@ -85,7 +85,9 @@ HF_TOKEN=... uv run python build_history.py --start 2000-01-01 --end 2026-07-01 
     --stations over zollenspieker --hf-repo   # einmaliger Backfill -> Hugging Face
 HF_TOKEN=... uv run python update_history.py  # inkrementelles Monatsupdate -> HF
 uv sync --extra gelaende                  # rasterio/remotezip/scikit-image fuers DGM1
-uv run python inundation.py --recent --animate  # Ueberflutungs-Zeitpunkte + Grafiken (Netz: LGV + PEGELONLINE)
+uv run python inundation.py               # Karten-Asset + Luftbild (eingecheckt; Netz: LGV)
+uv run python export_web.py --demo --demo-surge-cm 220 --out web/public  # Demo mit Sturmflut fuer die Karte
+uv run python export_surge_events.py      # Top-Sturmflut-Kurven -> web/public/surge_events.json (Netz/HF, Extra hf)
 cd web && npm ci && npm run build        # Frontend bauen (Typecheck + Vite)
 cd web && npm run dev                    # Frontend lokal (data.json vorher erzeugen)
 ```
@@ -127,7 +129,7 @@ cd web && npm run dev                    # Frontend lokal (data.json vorher erze
 - PEGELONLINE-REST-API (`pegelonline.py`) liefert max. die letzten **31 Tage**
   (`--days` entsprechend). Fuer aeltere Daten das **Langzeitarchiv** nutzen:
   `history.fetch_history` / `build_history.py` (minuetliche Rohdaten ab
-  2000-01-01, ZIP+CSV ueber `historische-zeitreihen/prepare-download`).
+  2000-01-01, ZIP+CSV ueber `/gast/download/prepare` -> JSON `downloadUrl`; Tage inkl. Ende).
 - **Langzeitarchiv nur fuer WSV-Pegel:** Over und Zollenspieker haben das
   "Download langfristiger Wasserstaende"-Archiv, der HPA-Pegel **Hamburg
   St. Pauli nicht** (Server-Fehlerseite -> `ArchiveNotAvailable`).
@@ -154,22 +156,47 @@ cd web && npm run dev                    # Frontend lokal (data.json vorher erze
   - Workflow `.github/workflows/history.yml`: monatlich inkrementell (Cron),
     `workflow_dispatch` mit `mode=full` fuer den Backfill; Repo-Secret
     `HF_TOKEN`. Nicht ins Git-Repo committen (zu gross).
-- **Gelaende (DGM1, `inundation.py`):** Methodik/Ergebnisse in
-  `docs/INUNDATION.md`. Over-PNP ist **-5,098 m NHN** (`config.OVER_PNP_NHN_M`),
+- **Gelaende (DGM1, `inundation.py`):** Methodik in `docs/INUNDATION.md`.
+  Python erzeugt nur das statische Asset der Web-Karte; Zeitpunkte und
+  Tiefen rechnet der Browser. Over-PNP ist **-5,098 m NHN** (`config.OVER_PNP_NHN_M`),
   nicht -5,00. Das DGM1 fuellt Wasserflaechen mit Platzhaltern (Elbe 2,00 m,
   See 1,00 m) -> `water_fill_mask`, sonst wirkt die Elbe als 2-m-Schwelle.
   Download-ZIP liegt auf `archiv.transparenz.hamburg.de` (alte
   daten-hamburg.de-Links 404); Kacheln per HTTP-Range, Cache `out/dgm1/`.
-  Extra `gelaende` ist optional und wird lazy importiert. Ablauf: Spiegel faellt
-  nur bis zur Ueberlaufhoehe (Stauwasser in abflusslosen Mulden, `--drain-cm-h`);
-  Profil/Kartenausschnitt/Beschriftungen in `config.INUNDATION_*`.
-  Bodenspeicher (`--soil`, Default aus): `inundation.Soil`, Parameter aus dem
-  LGV-Bodenprofil 3488 (`config.SOIL_PROFILE_3488`, WFS HH_WFS_Bodenkunde;
-  kf/LK sind KA-Kennwerte) + ~5 cm Narbe ueber Sand -> kf in Reihe ~13,4 cm/h; Oberflaechenwasser erst,
-  wenn der Anstieg die Versickerung uebersteigt (Ponding), sonst `soaked`.
+  Im ZIP fehlende Kacheln (Niedersachsen) stehen in `out/dgm1/absent.txt`.
+  Extra `gelaende` ist optional und wird lazy importiert. Ausschnitt,
+  Beschriftungen, Versickerung (10 cm/h) und Fliessgeschwindigkeit (0,3 m/s)
+  in `config.INUNDATION_*`, Bodenspeicher in `config.SOIL_*`.
+  Flussbett: DGM-W 2022 der WSV (`config.DGMW_URL`, dl-de/zero-2.0) fuellt die
+  Elbe-Luecke des DGM1 (`fill_riverbed`), Quelle ist nur die Rinne unter
+  `config.ELBE_RINNE_MAX_M_NHN` (`channel_mask`); die Karte zeigt
+  trockenfallenden Elbstrand als Sand. Gelesen per `/vsicurl/`, Cache `out/dgmw/`.
   Gebaeude: LoD2-DE (CityGML 1.0, `config.LOD2_URL`); im Vorland haben fast
   keine Gebaeude eine ALKIS-Hausnummer -> laufende Nummer `nr` (NW->SO) +
-  `alkis_id`; Nummern aendern sich, wenn Gebaeude hinzukommen.
+  `alkis_id`; Nummern aendern sich, wenn Gebaeude hinzukommen. Die Web-Karte
+  zeigt nur Gebaeude aus `config.OVERHAKEN_PARZELLEN` (ALKIS-Kennung ->
+  Parzellen-Nummer laut Lageplan-Schild der Kolonie, 37 Gebaeude); neue
+  Gebaeude dort per `alkis_id` eintragen. Gebaeude ohne LoD2-Grundriss
+  (Wohnwagen 136) stehen als Ecken in `config.OVERHAKEN_MANUELLE_GEBAEUDE`
+  (Kennung `manuell-*`, ebenfalls in `OVERHAKEN_PARZELLEN` eintragen).
+- **Overhaken-Karte (Web):** `web/src/OverhakenMap.tsx` zeigt die Kolonie zum
+  Zeitpunkt der per Klick fixierten Ablese-Linie (sonst Hover im Chart, sonst
+  jetzt); Hover auf der Karte zeigt Wassertiefe/Gelaende an der Stelle;
+  Zoom/Verschieben ueber `web/src/useZoom.ts` (CSS-Transform auf `.map-layers`;
+  +/-, Strg+Mausrad, Pinch), Parzellen-Nummern erst ab 1,4 px/m;
+  Klick auf eine Top-10-/Sturmflut-Stufen-Linie im Chart setzt
+  `cursor.scenario` -> Karte zeigt den Scheitel aus
+  `web/public/surge_events.json` (eingecheckt, `export_surge_events.py`, Extra
+  `hf`; Stufen: Kurve der naechstgelegenen Top-Sturmflut, auf die Stufe
+  verschoben); erneuter Klick oder "Zurueck zur Vorhersage" loest es;
+  Kopplung ueber `web/src/cursor.ts` (kein App-Re-Render pro Mausbewegung).
+  Tiefe wird im Browser gerechnet (Badewanne mit Verbindung, Stauwasser
+  versickert, Fliesszeit je Zelle, Bodenspeicher beim Auflauf: `pondFn`,
+  Parameter `config.SOIL_*` aus LGV-Bodenprofil 3488 + 5-cm-Narbe ueber Sand,
+  kf ~13,4 cm/h, im Asset unter `soil`) aus dem statischen, eingecheckten
+  `web/public/overhaken.json` (2-m-Raster, Over-PNP -5,098 m) und
+  `overhaken_dop.jpg`. Nach Aenderung von `config.INUNDATION_*`, `SOIL_*`,
+  `OVERHAKEN_BBOX` oder `DOP_*` mit `inundation.py` neu erzeugen.
 - Sprache: Doku/CLI-Ausgaben auf Deutsch, Bezeichner im Code auf Englisch.
 
 ## Tests vor dem Commit

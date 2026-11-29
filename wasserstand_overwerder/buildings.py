@@ -1,6 +1,6 @@
 """Gebaeude aus dem 3D-Gebaeudemodell LoD2-DE Hamburg (LGV) fuer die
-Ueberflutungs-Grafiken: Grundriss, Bodenhoehe, Hausnummer und je Gebaeude
-der Zeitpunkt, an dem Wasser es erreicht.
+Overhaken-Karte: Grundriss, Bodenhoehe, Hausnummer und je Gebaeude die
+Ueberlaufhoehe, ab der Wasser es erreicht.
 
 Quelle: CityGML-Kacheln 1x1 km (``LoD2_32_<E km>_<N km>_1_HH.gml``) im
 Hamburg-ZIP, per HTTP-Range geladen wie das DGM1. Datenlizenz Deutschland -
@@ -92,6 +92,16 @@ def number_buildings(df: pd.DataFrame, axis=(0.62, -0.78)) -> pd.DataFrame:
     return out
 
 
+def label_parzellen(df: pd.DataFrame, parzellen: dict[str, str]) -> pd.DataFrame:
+    """Nur Gebaeude mit Parzellen-Nummer behalten, Spalte ``parzelle`` setzen.
+
+    ``parzellen`` bildet die ALKIS-Kennung auf die Nummer laut Lageplan ab
+    (``config.OVERHAKEN_PARZELLEN``); eine Parzelle kann mehrere Gebaeude haben.
+    """
+    out = df[df["alkis_id"].isin(parzellen)].reset_index(drop=True)
+    return out.assign(parzelle=out["alkis_id"].map(parzellen))
+
+
 def select(df: pd.DataFrame, bbox) -> pd.DataFrame:
     """Gebaeude, deren Schwerpunkt in ``bbox`` liegt."""
     xmin, ymin, xmax, ymax = bbox
@@ -118,30 +128,43 @@ def footprint_cells(terrain: Terrain, footprint: np.ndarray) -> tuple:
     return rr.ravel()[inside], cc.ravel()[inside]
 
 
-def flood_table(
-    df: pd.DataFrame,
-    terrain: Terrain,
-    spill: np.ndarray,
-    timing: dict[str, np.ndarray],
-    level_max_m: float,
-) -> pd.DataFrame:
-    """Je Gebaeude: ``spill_m`` (niedrigste Ueberlaufhoehe im Grundriss),
-    ``onset`` (Wasser erreicht das Gebaeude), ``hours_wet`` (laengste nasse
-    Dauer im Grundriss), ``depth_m`` (Scheitel ueber Bodenhoehe ``base_m``;
-    <= 0 = trocken)."""
+def manual_buildings(footprints: dict, terrain: Terrain) -> pd.DataFrame:
+    """Gebaeude ohne LoD2-Grundriss (``config.OVERHAKEN_MANUELLE_GEBAEUDE``)
+    in derselben Form wie :func:`parse_lod2`; Bodenhoehe = tiefste
+    Gelaendezelle im Grundriss."""
+    rows = []
+    for key, corners in footprints.items():
+        fp = np.asarray(corners, dtype=float)
+        if not np.array_equal(fp[0], fp[-1]):
+            fp = np.vstack([fp, fp[:1]])
+        r, c = footprint_cells(terrain, fp)
+        z = terrain.z[r, c]
+        rows.append(
+            {
+                "alkis_id": key,
+                "function": "",
+                "street": "",
+                "number": "",
+                "base_m": float(np.nanmin(z)) if np.isfinite(z).any() else np.nan,
+                "height_m": np.nan,
+                "footprint": fp,
+                "x": float(fp[:-1, 0].mean()),
+                "y": float(fp[:-1, 1].mean()),
+                "kind": "sonstiges",
+                "address": "",
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+def add_spill(df: pd.DataFrame, terrain: Terrain, spill: np.ndarray) -> pd.DataFrame:
+    """Je Gebaeude ``spill_m``: niedrigste Ueberlaufhoehe im Grundriss (ab
+    diesem Elbe-Wasserstand erreicht Wasser das Gebaeude)."""
     out = df.copy()
-    spills, onsets, hours = [], [], []
+    spills = []
     for fp in df["footprint"]:
         r, c = footprint_cells(terrain, fp)
         sp = spill[r, c]
         spills.append(np.nanmin(sp) if np.isfinite(sp).any() else np.nan)
-        on = timing["onset"][r, c]
-        onsets.append(on[~np.isnat(on)].min() if (~np.isnat(on)).any() else np.nan)
-        hw = timing["hours_wet"][r, c]
-        hours.append(np.nanmax(hw) if np.isfinite(hw).any() else np.nan)
     out["spill_m"] = spills
-    out["onset"] = pd.to_datetime(onsets).tz_localize("UTC")
-    out["hours_wet"] = hours
-    reached = out["onset"].notna()
-    out["depth_m"] = np.where(reached, level_max_m - out["base_m"], np.nan)
     return out
