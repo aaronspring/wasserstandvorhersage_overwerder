@@ -120,6 +120,7 @@ nicht relevant. Die Profile kommen aus
 | 957 cm | 15 cm/h | ≤ 5 min | Klasse 4,2 m: 87 % statt 100 %; 4,4 m fast ganz trocken |
 | 957 cm | 40 cm/h | 5–10 min ab 3,6 m | 3,6 ha; Klasse 4,0 m: 17 % statt 100 % |
 | 880 cm (3,70 m NHN) | 5 cm/h | 0 min bis 3,4 m, dort 5 min | 0,8 ha; Klasse 3,6 m: 41 % statt 61 % nass |
+| 880 cm | 15 cm/h | ≤ 5 min | 2,9 ha; Klasse 3,6 m: 2 % statt 61 %; 331 statt 386 Gebäude erreicht |
 
 Auf dem steigenden Ast steigt die Sturmflut mit 30–80 cm/h deutlich schneller,
 als der Oberboden versickert (5 cm/h). Dort steht das Wasser sofort, der
