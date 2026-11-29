@@ -128,6 +128,11 @@ def ramp(z0=2.4, rate=0.1, hours=3.0):
     return pd.Series(z0 + rate * hrs, index=idx)
 
 
+def sand(gw=0.0) -> "inundation.Soil":
+    """Feste Testparameter (unabhaengig von den config-Defaults)."""
+    return inundation.Soil(gw, porosity=0.3, kf_m_per_h=0.05, suction_m=0.06)
+
+
 def strip(height=2.5) -> tuple[np.ndarray, np.ndarray]:
     z = np.hstack([np.full((3, 2), np.nan), np.full((3, 5), height)])
     return z, inundation.spill_elevation(z, inundation.river_mask(z))
@@ -144,7 +149,7 @@ def test_soil_slow_rise_delays_onset():
     # 0,1 m/h Anstieg, kf 5 cm/h: Wasser steht, wenn 0,1*t >= S*sqrt(t) + 0,05*t,
     # S = sqrt(2*0,05*0,06*0,3) -> t ~ 0,72 h -> erster 5-min-Schritt 01:45
     z, spill = strip()
-    soil = inundation.Soil(groundwater_m_nhn=0.0)
+    soil = sand()
     level = ramp()
     out = inundation.flood_timing(spill, z, level, soil=soil)
     assert out["onset"][0, 3] == np.datetime64("2026-01-01T01:45")
@@ -158,7 +163,7 @@ def test_soil_slow_rise_delays_onset():
 
 def test_soil_fast_rise_hardly_delays():
     z, spill = strip()
-    soil = inundation.Soil(groundwater_m_nhn=0.0)
+    soil = sand()
     level = ramp(z0=2.0, rate=0.6, hours=1.5)  # Sturmflut-Anstieg 0,6 m/h
     bare = inundation.flood_timing(spill, z, level)["onset"][0, 3]
     wet = inundation.flood_timing(spill, z, level, soil=soil)["onset"][0, 3]
@@ -170,9 +175,7 @@ def test_soil_thin_sheet_soaks_away():
     idx = pd.date_range("2026-01-01", periods=13, freq="5min", tz="UTC")
     tri = 2.53 - 0.06 * np.abs(np.arange(13) - 6) / 6  # Scheitel 3 cm ueber Gelaende
     level = pd.Series(tri, index=idx)
-    out = inundation.flood_timing(
-        spill, z, level, soil=inundation.Soil(groundwater_m_nhn=0.0)
-    )
+    out = inundation.flood_timing(spill, z, level, soil=sand())
     assert out["soaked"][0, 3]
     assert np.isnat(out["onset"][0, 3]) and np.isnan(out["hours_wet"][0, 3])
     assert not np.isnat(inundation.flood_timing(spill, z, level)["onset"][0, 3])
@@ -181,7 +184,7 @@ def test_soil_thin_sheet_soaks_away():
 def test_soil_below_groundwater_no_delay():
     z, spill = strip()
     level = ramp()
-    soil = inundation.Soil(groundwater_m_nhn=3.0)  # Boden schon gesaettigt
+    soil = sand(3.0)  # Boden schon gesaettigt
     out = inundation.flood_timing(spill, z, level, soil=soil)
     assert out["onset"][0, 3] == inundation.flood_timing(spill, z, level)["onset"][0, 3]
     np.testing.assert_allclose(soil.storage(np.array([2.5, 3.5, 9.0])), [0, 0.15, 0.6])

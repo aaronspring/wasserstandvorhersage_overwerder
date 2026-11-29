@@ -164,14 +164,22 @@ INUNDATION_DRAIN_M_PER_H = 0.0
 # Bodenprofil 3488 des LGV (WFS Bodenkunde, 28.09.1988) mitten in Overhaken
 # (573225/5921586, 4,0 m NN, Wiese): 0-17 cm Sl2 (schwach lehmiger Sand),
 # 17-200 cm mSfs (feinsandiger Mittelsand) mit Go-Horizont, kein Gr bis 2 m.
-# Luftkapazitaet 18 bzw. 32 Vol-% -> speicherbarer Porenraum ~0,30. Kf
-# (gesaettigte Wasserleitfaehigkeit) Oberboden 98-134 cm/d ~ 5 cm/h; der
-# Sand darunter leitet 340-372 cm/d, der Oberboden begrenzt die Versickerung.
-SOIL_POROSITY = 0.30
-SOIL_KF_M_PER_H = 0.05
-# Saugspannung an der Befeuchtungsfront (Green-Ampt, lehmiger Sand ~6 cm,
-# Rawls et al. 1983); gibt die anfangs hoehere Versickerung (Sorptivitaet).
-SOIL_SUCTION_M = 0.06
+# Vor Ort liegt unter der Grasnarbe schon nach ~5 cm Sand (Beobachtung 2026;
+# das Profil von 1988 nennt 17 cm). Kf (gesaettigte Wasserleitfaehigkeit):
+# Oberboden 98-134 cm/d ~ 5 cm/h, Sand 340-372 cm/d ~ 15 cm/h. In Reihe
+# geschaltet (harmonisches Mittel ueber 1 m Befeuchtungstiefe) ergibt das
+# ~13,6 cm/h: die duenne Narbe bremst kaum. Speicherbarer Porenraum aus der
+# Luftkapazitaet (18 bzw. 32 Vol-%), gewichtet ~0,31.
+SOIL_TOP_M = 0.05
+SOIL_KF_TOP_M_PER_H = 0.05
+SOIL_KF_SAND_M_PER_H = 0.15
+SOIL_KF_M_PER_H = 1.0 / (
+    SOIL_TOP_M / SOIL_KF_TOP_M_PER_H + (1.0 - SOIL_TOP_M) / SOIL_KF_SAND_M_PER_H
+)
+SOIL_POROSITY = 0.31
+# Saugspannung an der Befeuchtungsfront (Green-Ampt, Sand ~5 cm, Rawls et al.
+# 1983); gibt die anfangs hoehere Versickerung (Sorptivitaet).
+SOIL_SUCTION_M = 0.05
 # Maechtigkeit des Speichers hoechstens bis zur Profiltiefe (2 m, kein Gr).
 SOIL_MAX_DEPTH_M = 2.0
 # Grundwasser folgt der Elbe gedaempft: Mittel des Over-Wasserstands ueber so

@@ -89,7 +89,7 @@ Zelle nur kurz und flach, versickert alles: Die Zelle bleibt an der
 Oberfläche trocken (`soaked`).
 
 * Versickerung (Philip): `I(t) = S·√t + kf·t`, Sorptivität
-  `S = √(2·kf·ψ·n)` (Green-Ampt, Saugspannung ψ = 6 cm)
+  `S = √(2·kf·ψ·n)` (Green-Ampt, Saugspannung ψ = 5 cm, Sand)
 * Speicher: `n · min(z − Grundwasser, 2 m)`
 * Grundwasser folgt der Elbe gedämpft: Mittel des Over-Wasserstands der
   3 Tage vor der Sturmtide (`--gw-days`, oder fest per `--groundwater`).
@@ -105,8 +105,12 @@ Oberfläche trocken (`soaked`).
 | 17–200 cm | mSfs, feinsandiger Mittelsand (Go-M) | 32 Vol-% | 340–372 cm/d ≈ 15 cm/h |
 
 Go-Merkmale ab 17 cm zeigen schwankendes Grundwasser, einen dauerhaft
-reduzierten Gr-Horizont gibt es bis 2 m nicht. Defaults: n = 0,30,
-kf = 5 cm/h (der Oberboden begrenzt). Hinter dem Hauptdeich liegt dagegen
+reduzierten Gr-Horizont gibt es bis 2 m nicht. Vor Ort ist unter der
+Grasnarbe schon nach **~5 cm** Sand (das Profil von 1988 nennt 17 cm). Die
+Schichten wirken in Reihe: Über 1 m Befeuchtungstiefe gemittelt
+(harmonisch, 5 cm mit 5 cm/h über 95 cm mit 15 cm/h) ergibt das
+**kf ≈ 13,6 cm/h**. Die dünne Narbe bremst also kaum. Defaults: n = 0,31,
+kf = 13,6 cm/h (`config.SOIL_*`). Hinter dem Hauptdeich liegt dagegen
 Flusskleimarsch (Ton, Grundwasser 70–80 cm unter Flur), für das Vorland
 nicht relevant. Die Profile kommen aus
 `https://geodienste.hamburg.de/HH_WFS_Bodenkunde` (Typen
@@ -121,16 +125,21 @@ nicht relevant. Die Profile kommen aus
 | 957 cm | 40 cm/h | 5–10 min ab 3,6 m | 3,6 ha; Klasse 4,0 m: 17 % statt 100 % |
 | 880 cm (3,70 m NHN) | 5 cm/h | 0 min bis 3,4 m, dort 5 min | 0,8 ha; Klasse 3,6 m: 41 % statt 61 % nass |
 | 880 cm | 15 cm/h | ≤ 5 min | 2,9 ha; Klasse 3,6 m: 2 % statt 61 %; 331 statt 386 Gebäude erreicht |
+| **880 cm** | **13,6 cm/h (Default, 5 cm Narbe)** | ≤ 5 min | 2,4 ha; Klasse 3,6 m: 2 % statt 61 %; 349 statt 386 Gebäude erreicht |
+| **957 cm** | **13,6 cm/h (Default)** | ≤ 5 min | 0,5 ha; Klasse 4,2 m: 94 % statt 100 %; 4,4 m: 1 % statt 45 % |
 
 Auf dem steigenden Ast steigt die Sturmflut mit 30–80 cm/h deutlich schneller,
-als der Oberboden versickert (5 cm/h). Dort steht das Wasser sofort, der
+als der Boden versickert (5–14 cm/h). Dort steht das Wasser sofort, der
 Beginn ändert sich kaum. Wichtig wird der Boden nur in den obersten
 10–30 cm unter dem Scheitel: Dort steigt das Wasser langsam, und dünne
 Wasserfilme versickern. Die Badewanne überschätzt also vor allem, **ob** die
 höchsten Parzellen nass werden, kaum **wann**. Bei kf ≥ 15 cm/h (sandiger
-Oberboden ohne Lehmanteil) wächst dieser Randbereich deutlich.
+Oberboden ohne Lehmanteil, wie mit 5 cm Narbe) wächst dieser Randbereich deutlich:
+die Parzellen in den obersten ~20 cm unter dem Scheitel bleiben dann fast
+durchweg trocken.
 
-Grenzen: Ein Profil von 1988 gilt für das ganze Vorland. Aufschüttungen in den
+Grenzen: Ein Profil von 1988 (plus die Beobachtung zur Narbe) gilt für das
+ganze Vorland. Aufschüttungen in den
 Gärten, Wege und versiegelte Flächen sind nicht abgebildet. Nachströmen in
 dünnen Schichten über Gras (Fließwiderstand) fehlt weiterhin, das würde die
 Front zusätzlich bremsen. Eingeschlossene Luft unter der Wasserfront kann die

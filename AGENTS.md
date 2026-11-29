@@ -164,7 +164,8 @@ cd web && npm run dev                    # Frontend lokal (data.json vorher erze
   nur bis zur Ueberlaufhoehe (Stauwasser in abflusslosen Mulden, `--drain-cm-h`);
   Profil/Kartenausschnitt/Beschriftungen in `config.INUNDATION_*`.
   Bodenspeicher (`--soil`, Default aus): `inundation.Soil`, Parameter aus dem
-  LGV-Bodenprofil 3488 in Overhaken (`config.SOIL_*`); Oberflaechenwasser erst,
+  LGV-Bodenprofil 3488 + ~5 cm Narbe ueber Sand (`config.SOIL_*`, kf in Reihe
+  ~13,6 cm/h); Oberflaechenwasser erst,
   wenn der Anstieg die Versickerung uebersteigt (Ponding), sonst `soaked`.
   Gebaeude: LoD2-DE (CityGML 1.0, `config.LOD2_URL`); im Vorland haben fast
   keine Gebaeude eine ALKIS-Hausnummer -> laufende Nummer `nr` (NW->SO) +
