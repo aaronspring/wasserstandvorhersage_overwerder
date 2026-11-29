@@ -202,5 +202,8 @@ Ausgabe in `out/inundation/`: Grafiken `inundation.png` (Übersicht),
 `spill_m_nhn.tif`, `onset_min_rel_peak.tif`, `hours_wet.tif`, `max_depth_m.tif`,
 `residual_depth_m.tif`, `gebaeude.csv`; `gebaeude.png` (nummerierte
 Gebäudekarte). Mit `--soil` zusätzlich `vergleich_boden.csv` (je
-0,2-m-Höhenklasse nasser Anteil und Beginn ohne/mit Boden). `--no-buildings` lässt den LoD2-Teil weg
+0,2-m-Höhenklasse nasser Anteil und Beginn ohne/mit Boden).
+Mit `--soil --animate` außerdem `animation_boden.gif`: Badewanne und
+Bodenspeicher nebeneinander, orange = versickert (ohne Boden nass, mit Boden
+trocken). `--no-buildings` lässt den LoD2-Teil weg
 (GeoTIFF, EPSG:25832, z. B. in QGIS über ein Luftbild legen).

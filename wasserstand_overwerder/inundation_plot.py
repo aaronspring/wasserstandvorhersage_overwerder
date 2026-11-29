@@ -5,6 +5,7 @@
 * ``profile``: Querprofil A -> B, Wasserspiegel stuendlich (Auf- und Ablauf)
 * ``snapshots``: Wassertiefe stuendlich um den Scheitel
 * ``animation``: GIF der Sturmtide in 10-min-Schritten
+* ``animation_soil``: GIF ohne/mit Bodenspeicher nebeneinander
 * ``buildings_map``: Gebaeude mit Nummer, eingefaerbt nach Ueberflutungsbeginn
 
 ``bldg`` ist optional die Tabelle aus ``buildings.flood_table`` (mit ``nr``,
@@ -419,6 +420,110 @@ def animation(
     ani = anim.FuncAnimation(fig, update, frames=len(frames), blit=False)
     p = out / "animation.gif"
     ani.save(p, writer=anim.PillowWriter(fps=7), dpi=70)
+    plt.close(fig)
+    return p
+
+
+def animation_soil(
+    terrain,
+    river,
+    spill,
+    tide,
+    gelaende_m,
+    drain_m_per_h,
+    soil,
+    out: Path,
+    bldg=None,
+) -> Path:
+    """GIF der Sturmtide (10-min-Schritte): links Badewanne, rechts mit
+    Bodenspeicher. Orange = ohne Boden nass, mit Boden noch trocken (Wasser
+    versickert, zur Sichtbarkeit um 4 m verbreitert); darunter Wasserstand und
+    Flaeche dieser Zellen."""
+    plt = _plt()
+    import matplotlib.dates as mdates
+    from matplotlib import animation as anim
+    from matplotlib import colors
+    from scipy import ndimage
+
+    extent, z, rv, sp = crop(terrain, config.INUNDATION_VIEW, river, spill, step=2)
+    frames = tide.resample("10min").mean().dropna()
+    loc = frames.tz_convert(TZ)
+    vorland = sp < config.VORLAND_MAX_SPILL_M
+    orange = colors.ListedColormap(["#f28e2b"])
+
+    fig = plt.figure(figsize=(14, 9))
+    gs = fig.add_gridspec(
+        2,
+        2,
+        height_ratios=[4, 1],
+        left=0.04,
+        right=0.93,
+        top=0.93,
+        bottom=0.07,
+        wspace=0.04,
+        hspace=0.12,
+    )
+    axes = [fig.add_subplot(gs[0, i]) for i in range(2)]
+    ims, titles = [], []
+    for ax, name in zip(
+        axes, ("ohne Boden (Badewanne)", "mit Bodenspeicher"), strict=True
+    ):
+        _base(ax, z, rv, extent)
+        ims.append(
+            ax.imshow(
+                np.full_like(z, np.nan), cmap="Blues", vmin=0, vmax=2.5, extent=extent
+            )
+        )
+        _outlines(ax, bldg, color="0.1", lw=0.25)
+        ax.set_xlim(extent[:2])
+        ax.set_ylim(extent[2:])
+        titles.append(ax.set_title(name))
+    soaked_im = axes[1].imshow(np.full_like(z, np.nan), cmap=orange, extent=extent)
+    cax = fig.add_axes((0.94, 0.35, 0.012, 0.5))
+    fig.colorbar(ims[1], cax=cax, label="Wassertiefe [m]")
+    axes[1].legend(
+        handles=[plt.Rectangle((0, 0), 1, 1, color="#f28e2b")],
+        labels=["versickert: ohne Boden nass, mit Boden trocken"],
+        loc="lower right",
+        fontsize=8,
+    )
+    bx = fig.add_subplot(gs[1, :])
+    bx.plot(loc.index, loc.values, color="#1f77b4")
+    bx.axhline(gelaende_m, color="crimson", ls="--", lw=0.8)
+    (dot,) = bx.plot([], [], "ro")
+    bx.set_ylabel("Over [m NHN]")
+    bx.xaxis.set_major_formatter(mdates.DateFormatter("%H:%M", tz=loc.index.tz))
+    cx = bx.twinx()
+    diff_ha = np.full(len(frames), np.nan)
+    (diff_line,) = cx.plot(loc.index, diff_ha, color="#f28e2b")
+    cx.set_ylabel("versickert [ha]", color="#f28e2b")
+    sup = fig.suptitle("")
+    fig.text(0.01, 0.01, CREDIT, fontsize=7, color="0.4")
+    names = ("ohne Boden (Badewanne)", "mit Bodenspeicher")
+
+    def update(i):
+        when, h = frames.index[i], frames.iloc[i]
+        bare = depth_at(sp, z, tide, when, drain_m_per_h)
+        wet = depth_at(sp, z, tide, when, drain_m_per_h, soil=soil)
+        lost = np.isfinite(bare) & ~np.isfinite(wet) & vorland
+        ims[0].set_data(bare)
+        ims[1].set_data(wet)
+        show = ndimage.binary_dilation(lost, iterations=2)
+        soaked_im.set_data(np.where(show, 1.0, np.nan))
+        for t, name, d in zip(titles, names, (bare, wet), strict=True):
+            t.set_text(
+                f"{name}: {(np.isfinite(d) & vorland).sum() * 4 / 1e4:.1f} ha nass"
+            )
+        diff_ha[i] = lost.sum() * 4 / 1e4  # 2-m-Zellen
+        diff_line.set_ydata(diff_ha)
+        cx.set_ylim(0, max(1.0, np.nanmax(diff_ha) * 1.2))
+        dot.set_data([loc.index[i]], [h])
+        sup.set_text(f"{_local(when)}  Over {h:.2f} m NHN")
+        return (*ims, soaked_im, dot, diff_line, sup)
+
+    ani = anim.FuncAnimation(fig, update, frames=len(frames), blit=False)
+    p = out / "animation_boden.gif"
+    ani.save(p, writer=anim.PillowWriter(fps=7), dpi=65)
     plt.close(fig)
     return p
 

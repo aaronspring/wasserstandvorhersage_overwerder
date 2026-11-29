@@ -322,6 +322,12 @@ def main() -> None:
                 terrain, river, spill, tide, gelaende_m, drain, out, bldg, soil
             )
         )
+    if args.animate and soil is not None:
+        plots.append(
+            inundation_plot.animation_soil(
+                terrain, river, spill, tide, gelaende_m, drain, soil, out, bldg
+            )
+        )
     for p in plots:
         print(f"-> {p}")
     print(f"-> {out}/hoehe_zeitpunkt.csv, gebaeude.csv, *.tif")
