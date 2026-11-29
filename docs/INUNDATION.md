@@ -78,6 +78,64 @@ von Over gilt für das ganze Vorland (Over liegt gegenüber, km 605,3). Zäune,
 Lauben und Sandsäcke sind nicht im DGM enthalten. Archivdaten vor 2019-11
 könnten einen anderen PNP haben (`--gauge-zero`).
 
+## Bodenspeicher beim Auflauf (optional, `--soil`)
+
+Läuft die Flut über trockenes Land, schluckt der Boden zuerst Wasser. Das
+Badewannenmodell ignoriert das. Mit `--soil` steht Oberflächenwasser erst, wenn
+das Wasser schneller steigt, als der Boden versickern kann (Ponding-Kriterium),
+höchstens bis der Porenraum über dem Grundwasser voll ist. Danach speist die
+Elbe nach, die Tiefe ist wieder die der Badewanne. Erreicht das Wasser eine
+Zelle nur kurz und flach, versickert alles: Die Zelle bleibt an der
+Oberfläche trocken (`soaked`).
+
+* Versickerung (Philip): `I(t) = S·√t + kf·t`, Sorptivität
+  `S = √(2·kf·ψ·n)` (Green-Ampt, Saugspannung ψ = 6 cm)
+* Speicher: `n · min(z − Grundwasser, 2 m)`
+* Grundwasser folgt der Elbe gedämpft: Mittel des Over-Wasserstands der
+  3 Tage vor der Sturmtide (`--gw-days`, oder fest per `--groundwater`).
+  Im Sand ist die Tide nach wenigen Metern weggedämpft, mehrtägiger Windstau
+  nicht. Ein einheitlicher Wert für das ganze Vorland.
+
+**Boden Overhaken** (LGV, WFS Bodenkunde, Profil 3488 vom 28.09.1988 bei
+573225/5921586, 4,0 m NN, Wiese, mitten in den Parzellen):
+
+| Tiefe | Bodenart | Luftkapazität | kf |
+|---|---|---|---|
+| 0–17 cm | Sl2, schwach lehmiger Sand (M-Ah) | 18 Vol-% | 98–134 cm/d ≈ 5 cm/h |
+| 17–200 cm | mSfs, feinsandiger Mittelsand (Go-M) | 32 Vol-% | 340–372 cm/d ≈ 15 cm/h |
+
+Go-Merkmale ab 17 cm zeigen schwankendes Grundwasser, einen dauerhaft
+reduzierten Gr-Horizont gibt es bis 2 m nicht. Defaults: n = 0,30,
+kf = 5 cm/h (der Oberboden begrenzt). Hinter dem Hauptdeich liegt dagegen
+Flusskleimarsch (Ton, Grundwasser 70–80 cm unter Flur), für das Vorland
+nicht relevant. Die Profile kommen aus
+`https://geodienste.hamburg.de/HH_WFS_Bodenkunde` (Typen
+`app:bodenkunde_profil`, `app:bodenkunde_horizont`).
+
+**Ergebnis** (synthetische Sturmtide wie `--demo`, Grundwasser ≈ 1,1 m NHN):
+
+| Scheitel | kf | Verzögerung des Beginns | an der Oberfläche trocken statt nass |
+|---|---|---|---|
+| 957 cm (4,47 m NHN) | 5 cm/h | 0 min bis 4,4 m, dort 5 min | 0,2 ha; Klasse 4,4 m: 23 % statt 45 % nass |
+| 957 cm | 15 cm/h | ≤ 5 min | Klasse 4,2 m: 87 % statt 100 %; 4,4 m fast ganz trocken |
+| 957 cm | 40 cm/h | 5–10 min ab 3,6 m | 3,6 ha; Klasse 4,0 m: 17 % statt 100 % |
+| 880 cm (3,70 m NHN) | 5 cm/h | 0 min bis 3,4 m, dort 5 min | 0,8 ha; Klasse 3,6 m: 41 % statt 61 % nass |
+
+Auf dem steigenden Ast steigt die Sturmflut mit 30–80 cm/h deutlich schneller,
+als der Oberboden versickert (5 cm/h). Dort steht das Wasser sofort, der
+Beginn ändert sich kaum. Wichtig wird der Boden nur in den obersten
+10–30 cm unter dem Scheitel: Dort steigt das Wasser langsam, und dünne
+Wasserfilme versickern. Die Badewanne überschätzt also vor allem, **ob** die
+höchsten Parzellen nass werden, kaum **wann**. Bei kf ≥ 15 cm/h (sandiger
+Oberboden ohne Lehmanteil) wächst dieser Randbereich deutlich.
+
+Grenzen: Ein Profil von 1988 gilt für das ganze Vorland. Aufschüttungen in den
+Gärten, Wege und versiegelte Flächen sind nicht abgebildet. Nachströmen in
+dünnen Schichten über Gras (Fließwiderstand) fehlt weiterhin, das würde die
+Front zusätzlich bremsen. Eingeschlossene Luft unter der Wasserfront kann die
+Versickerung dagegen senken. Zeitauflösung 5 min. Ohne Beobachtungen ist das
+nicht kalibriert.
+
 ## Gebäude
 
 `buildings.py` lädt die LoD2-Kacheln (Cache `out/lod2/`) und nimmt die
@@ -134,6 +192,7 @@ uv run python inundation.py --recent --drain-cm-h 10    # Stauwasser sinkt 10 cm
 uv run python inundation.py --data web/public/data.json # aktuelle Vorhersage
 uv run python inundation.py --event 2013-12-06          # PEGELONLINE-Archiv
 uv run python inundation.py --demo --peak-cm 960        # synthetisch
+uv run python inundation.py --demo --peak-cm 957 --soil # mit Bodenspeicher
 ```
 
 Ausgabe in `out/inundation/`: Grafiken `inundation.png` (Übersicht),
@@ -142,5 +201,6 @@ Ausgabe in `out/inundation/`: Grafiken `inundation.png` (Übersicht),
 (10-min-Schritte, ~1 min Rechenzeit). Daten: `hoehe_zeitpunkt.csv`,
 `spill_m_nhn.tif`, `onset_min_rel_peak.tif`, `hours_wet.tif`, `max_depth_m.tif`,
 `residual_depth_m.tif`, `gebaeude.csv`; `gebaeude.png` (nummerierte
-Gebäudekarte). `--no-buildings` lässt den LoD2-Teil weg
+Gebäudekarte). Mit `--soil` zusätzlich `vergleich_boden.csv` (je
+0,2-m-Höhenklasse nasser Anteil und Beginn ohne/mit Boden). `--no-buildings` lässt den LoD2-Teil weg
 (GeoTIFF, EPSG:25832, z. B. in QGIS über ein Luftbild legen).

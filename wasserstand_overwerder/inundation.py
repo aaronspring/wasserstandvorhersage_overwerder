@@ -15,6 +15,12 @@ ihre Ueberlaufhoehe: Senken hinter Sommerdeichen behalten Stauwasser, das mit
 einer waehlbaren Rate (Siele/Versickerung) sinkt. Fliesswiderstand und
 Einstroemzeit fehlen: Der Beginn ist der fruehestmoegliche.
 
+Optional (``Soil``) schluckt der trockene Sandboden beim Auflauf zuerst Wasser:
+Oberflaechenwasser steht erst, wenn das Wasser schneller steigt, als der Boden
+versickern kann (Ponding-Kriterium, Philip-Infiltration), hoechstens bis der
+Porenraum ueber dem Grundwasser voll ist. Wird eine Zelle nur kurz erreicht,
+versickert alles und sie bleibt an der Oberflaeche trocken.
+
 Gelaende: DGM1 2022 (1-m-Raster, ETRS89/UTM32 = EPSG:25832, Hoehen m ueber
 NHN/DHHN2016, +/- 15 cm) aus dem Transparenzportal Hamburg; Datenlizenz
 Deutschland - Namensnennung 2.0, (c) Landesbetrieb Geoinformation und
@@ -34,7 +40,14 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from .config import DGM1_URL, OVER_PNP_NHN_M
+from .config import (
+    DGM1_URL,
+    OVER_PNP_NHN_M,
+    SOIL_KF_M_PER_H,
+    SOIL_MAX_DEPTH_M,
+    SOIL_POROSITY,
+    SOIL_SUCTION_M,
+)
 
 
 def cm_pnp_to_m_nhn(w_cm: pd.Series, gauge_zero_m_nhn: float = OVER_PNP_NHN_M):
@@ -173,12 +186,74 @@ def spill_elevation(z: np.ndarray, river: np.ndarray) -> np.ndarray:
     return spill
 
 
+@dataclass(frozen=True)
+class Soil:
+    """Bodenspeicher fuer den Auflauf (Defaults: Sandprofil Overhaken, config).
+
+    ``groundwater_m_nhn``: Grundwasserstand unter dem Vorland. Darueber kann
+    der Boden ``porosity * (z - Grundwasser)`` m Wassersaeule aufnehmen
+    (hoechstens ``max_depth_m`` Maechtigkeit), und zwar mit der kumulativen
+    Philip-Infiltration ``S * sqrt(t) + kf * t``, Sorptivitaet
+    ``S = sqrt(2 * kf * suction * porosity)`` (Green-Ampt).
+    """
+
+    groundwater_m_nhn: float
+    porosity: float = SOIL_POROSITY
+    kf_m_per_h: float = SOIL_KF_M_PER_H
+    suction_m: float = SOIL_SUCTION_M
+    max_depth_m: float = SOIL_MAX_DEPTH_M
+
+    def storage(self, z: np.ndarray) -> np.ndarray:
+        """Freier Porenraum ueber dem Grundwasser als Wassersaeule (m)."""
+        thick = np.clip(z - self.groundwater_m_nhn, 0.0, self.max_depth_m)
+        return self.porosity * thick
+
+    def infiltrated(self, hours: np.ndarray) -> np.ndarray:
+        """Kumulative Versickerung (m) nach ``hours`` h mit Wasser auf der Zelle."""
+        sorptivity = np.sqrt(2.0 * self.kf_m_per_h * self.suction_m * self.porosity)
+        return sorptivity * np.sqrt(hours) + self.kf_m_per_h * hours
+
+
+def groundwater_from_level(level_m_nhn: pd.Series, until, days: float) -> float:
+    """Grundwasser folgt der Elbe gedaempft: mittlerer Wasserstand der ``days``
+    Tage vor ``until`` (m NHN)."""
+    past = level_m_nhn.sort_index().dropna()[:until]
+    return float(past[past.index > past.index[-1] - pd.Timedelta(days=days)].mean())
+
+
+def _ponding_index(h, hours, i_on, i_off, spill, z, soil: Soil) -> np.ndarray:
+    """Erster Zeitschritt mit Oberflaechenwasser je Zelle (1-D-Arrays der
+    erreichten Zellen; ``len(h)`` = alles versickert). Das Wasser erreicht die
+    Zelle zwischen Schritt ``i_on - 1`` und ``i_on`` (linear interpoliert);
+    danach steht Wasser, sobald die Tiefe die bisherige Versickerung
+    (hoechstens den Porenraum) uebersteigt. Zellen, die schon zu Beginn der
+    Reihe nass sind, gelten als gesaettigt."""
+    prev = np.maximum(i_on - 1, 0)
+    frac = np.clip((spill - h[prev]) / np.maximum(h[i_on] - h[prev], 1e-9), 0, 1)
+    reach = np.where(i_on > 0, hours[prev] + frac * (hours[i_on] - hours[prev]), 0)
+    cap = np.where(i_on > 0, soil.storage(z), 0.0)
+    first = np.full(z.shape, len(h))
+    todo = np.ones(z.shape, bool)
+    for k in range(int(i_on.min()), int(i_off.max()) + 1):
+        act = todo & (i_on <= k) & (k <= i_off)
+        if not act.any():
+            continue
+        tau = np.maximum(hours[k] - reach, 0.0)
+        lost = np.minimum(soil.infiltrated(tau), cap)
+        # im Ankunftsmoment (tau = 0) steht noch nichts, ausser ohne Speicher
+        hit = act & (np.maximum(h[k], spill) - z >= lost) & ((tau > 0) | (cap <= 0))
+        first[hit] = k
+        todo &= ~hit
+    return first
+
+
 def flood_timing(
     spill: np.ndarray,
     z: np.ndarray,
     level_m_nhn: pd.Series,
     drain_m_per_h: float = 0.0,
     pond_min_m: float = 0.01,
+    soil: Soil | None = None,
 ) -> dict[str, np.ndarray]:
     """Zeitpunkte und Kennwerte je Zelle fuer eine Wasserstandskurve (m NHN).
 
@@ -186,6 +261,8 @@ def flood_timing(
     auf diese Schwelle leer. In Senken hinter einem Sommerdeich bleibt Wasser
     bis zur Deichkrone stehen (Tiefe ``spill - z``) und sinkt danach mit
     ``drain_m_per_h`` (Siele/Versickerung; 0 = bleibt bis Reihenende stehen).
+    Mit ``soil`` beginnt ``onset`` erst, wenn der Boden das ankommende Wasser
+    nicht mehr schluckt; danach speist der Strom nach (Tiefe wie ohne Boden).
 
     Rueckgabe (alle wie ``z``, NaN/NaT = bleibt trocken):
 
@@ -195,6 +272,8 @@ def flood_timing(
     * ``hours_wet``: nasse Zeit in Stunden (Verbindung zum Strom + Stauwasser)
     * ``max_depth``: maximale Wassertiefe in m (Scheitel - Gelaende)
     * ``residual_depth``: Stauwasser-Tiefe am Reihenende in m (0 = abgelaufen)
+    * ``soaked``: bool, Wasser erreicht die Zelle, versickert aber vollstaendig
+      (nur mit ``soil``, sonst ueberall False)
     """
     level = level_m_nhn.sort_index().dropna()
     t = level.index.tz_convert("UTC").tz_localize(None).values
@@ -218,6 +297,22 @@ def flood_timing(
     cum = np.concatenate([[0.0], np.cumsum(dt_h[order][::-1])])
     connected_h = cum[len(h) - np.searchsorted(h[order], s, side="left")]
 
+    soaked = np.zeros(spill.shape, bool)
+    if soil is not None and wet.any():
+        hours = np.concatenate([[0.0], np.cumsum(dt_h[:-1])])
+        sel = np.flatnonzero(wet)
+        on, off = i_on.ravel()[sel], i_off.ravel()[sel]
+        first = _ponding_index(
+            h, hours, on, off, spill.ravel()[sel], z.ravel()[sel], soil
+        )
+        ok = first <= off
+        lag = np.zeros(sel.size)
+        lag[ok] = hours[first[ok]] - hours[on[ok]]
+        i_on.ravel()[sel[ok]] = first[ok]
+        connected_h.ravel()[sel] -= lag
+        soaked.ravel()[sel[~ok]] = True
+        wet = wet & ~soaked
+
     # Stauwasser nach dem letzten Kontakt bis Reihenende (bzw. bis abgelaufen)
     inflow_end = t[i_off] + step[i_off]
     left_h = (t[-1] + step[-1] - inflow_end) / np.timedelta64(1, "h")
@@ -235,6 +330,7 @@ def flood_timing(
         "hours_wet": np.where(wet, connected_h + pond_h, np.nan),
         "max_depth": np.where(wet, h.max() - z, np.nan),
         "residual_depth": np.where(wet, np.maximum(residual, 0.0), np.nan),
+        "soaked": soaked,
     }
 
 
@@ -245,12 +341,13 @@ def depth_at(
     when: pd.Timestamp,
     drain_m_per_h: float = 0.0,
     pond_min_m: float = 0.01,
+    soil: Soil | None = None,
 ) -> np.ndarray:
     """Wassertiefe (m, NaN = trocken) zum Zeitpunkt ``when``: verbundene Zellen
     stehen auf Stromniveau, Senken behalten ihr Stauwasser (sinkend mit
-    ``drain_m_per_h``)."""
+    ``drain_m_per_h``). Mit ``soil`` erst, sobald dort Wasser steht."""
     past = level_m_nhn.sort_index().dropna()[:when]
-    tm = flood_timing(spill, z, past, drain_m_per_h, pond_min_m)
+    tm = flood_timing(spill, z, past, drain_m_per_h, pond_min_m, soil)
     now = past.index[-1].tz_convert("UTC").tz_localize(None).to_datetime64()
     hrs = np.maximum((now - tm["inflow_end"]) / np.timedelta64(1, "h"), 0.0)
     surface = np.maximum(past.iloc[-1], spill - drain_m_per_h * hrs)

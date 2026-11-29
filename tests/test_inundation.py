@@ -114,3 +114,81 @@ def test_water_fill_mask_and_tile_names():
 def test_cm_pnp_to_m_nhn():
     s = pd.Series([834.0])
     np.testing.assert_allclose(inundation.cm_pnp_to_m_nhn(s, -5.098), 3.242)
+
+
+# --- Bodenspeicher (Versickerung beim Auflauf) ---------------------------------
+
+
+def ramp(z0=2.4, rate=0.1, hours=3.0):
+    """Linear steigender Wasserstand (m NHN) in 5-min-Schritten."""
+    idx = pd.date_range(
+        "2026-01-01", periods=int(hours * 12) + 1, freq="5min", tz="UTC"
+    )
+    hrs = (idx - idx[0]).total_seconds().to_numpy() / 3600.0
+    return pd.Series(z0 + rate * hrs, index=idx)
+
+
+def strip(height=2.5) -> tuple[np.ndarray, np.ndarray]:
+    z = np.hstack([np.full((3, 2), np.nan), np.full((3, 5), height)])
+    return z, inundation.spill_elevation(z, inundation.river_mask(z))
+
+
+def test_soil_default_off_is_unchanged():
+    z, spill = strip()
+    out = inundation.flood_timing(spill, z, ramp())
+    assert not out["soaked"].any()
+    assert out["onset"][0, 3] == np.datetime64("2026-01-01T01:00")
+
+
+def test_soil_slow_rise_delays_onset():
+    # 0,1 m/h Anstieg, kf 5 cm/h: Wasser steht, wenn 0,1*t >= S*sqrt(t) + 0,05*t,
+    # S = sqrt(2*0,05*0,06*0,3) -> t ~ 0,72 h -> erster 5-min-Schritt 01:45
+    z, spill = strip()
+    soil = inundation.Soil(groundwater_m_nhn=0.0)
+    level = ramp()
+    out = inundation.flood_timing(spill, z, level, soil=soil)
+    assert out["onset"][0, 3] == np.datetime64("2026-01-01T01:45")
+    np.testing.assert_allclose(out["hours_wet"][0, 3], 2.0 + 1 / 12 - 0.75)
+    at = pd.Timestamp("2026-01-01T01:30", tz="UTC")
+    assert np.isnan(inundation.depth_at(spill, z, level, at, soil=soil)[0, 3])
+    at = pd.Timestamp("2026-01-01T02:00", tz="UTC")
+    d = inundation.depth_at(spill, z, level, at, soil=soil)[0, 3]
+    np.testing.assert_allclose(d, 0.1)  # danach speist der Strom nach
+
+
+def test_soil_fast_rise_hardly_delays():
+    z, spill = strip()
+    soil = inundation.Soil(groundwater_m_nhn=0.0)
+    level = ramp(z0=2.0, rate=0.6, hours=1.5)  # Sturmflut-Anstieg 0,6 m/h
+    bare = inundation.flood_timing(spill, z, level)["onset"][0, 3]
+    wet = inundation.flood_timing(spill, z, level, soil=soil)["onset"][0, 3]
+    assert np.timedelta64(0, "m") <= wet - bare <= np.timedelta64(5, "m")
+
+
+def test_soil_thin_sheet_soaks_away():
+    z, spill = strip()
+    idx = pd.date_range("2026-01-01", periods=13, freq="5min", tz="UTC")
+    tri = 2.53 - 0.06 * np.abs(np.arange(13) - 6) / 6  # Scheitel 3 cm ueber Gelaende
+    level = pd.Series(tri, index=idx)
+    out = inundation.flood_timing(
+        spill, z, level, soil=inundation.Soil(groundwater_m_nhn=0.0)
+    )
+    assert out["soaked"][0, 3]
+    assert np.isnat(out["onset"][0, 3]) and np.isnan(out["hours_wet"][0, 3])
+    assert not np.isnat(inundation.flood_timing(spill, z, level)["onset"][0, 3])
+
+
+def test_soil_below_groundwater_no_delay():
+    z, spill = strip()
+    level = ramp()
+    soil = inundation.Soil(groundwater_m_nhn=3.0)  # Boden schon gesaettigt
+    out = inundation.flood_timing(spill, z, level, soil=soil)
+    assert out["onset"][0, 3] == inundation.flood_timing(spill, z, level)["onset"][0, 3]
+    np.testing.assert_allclose(soil.storage(np.array([2.5, 3.5, 9.0])), [0, 0.15, 0.6])
+
+
+def test_groundwater_from_level():
+    idx = pd.date_range("2026-01-01", periods=5 * 24, freq="1h", tz="UTC")
+    level = pd.Series(np.where(idx < idx[48], 5.0, 1.0), index=idx)
+    gw = inundation.groundwater_from_level(level, idx[-1], days=2.0)
+    np.testing.assert_allclose(gw, 1.0)

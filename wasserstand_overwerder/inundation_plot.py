@@ -232,6 +232,7 @@ def profile(
     drain_m_per_h,
     out: Path,
     bldg=None,
+    soil=None,
 ) -> Path:
     """Querprofil A -> B: oben Auflauf (stuendlich bis zum Scheitel), unten Ablauf
     (Scheitel und stuendlich danach) mit Stauwasser hinter dem Sommerdeich."""
@@ -255,7 +256,7 @@ def profile(
         ),
     ):
         for when, col in zip(times, colors_, strict=False):
-            depth = depth_at(sp, zp, tide, when, drain_m_per_h)
+            depth = depth_at(sp, zp, tide, when, drain_m_per_h, soil=soil)
             h = float(tide.asof(when))
             surface = np.where(rv, h, np.where(land, zp + depth, np.nan))
             rel = round((when - peak) / pd.Timedelta(hours=1))
@@ -334,7 +335,7 @@ def profile(
 
 
 def snapshots(
-    terrain, river, spill, tide, peak, drain_m_per_h, out: Path, bldg=None
+    terrain, river, spill, tide, peak, drain_m_per_h, out: Path, bldg=None, soil=None
 ) -> Path:
     """Wassertiefe stuendlich von -3 h bis +4 h um den Scheitel (2 Reihen)."""
     plt = _plt()
@@ -347,7 +348,7 @@ def snapshots(
     for ax in axes.ravel()[len(times) :]:
         ax.axis("off")
     for ax, when in zip(axes.ravel(), times, strict=False):
-        depth = depth_at(sp, z, tide, when, drain_m_per_h)
+        depth = depth_at(sp, z, tide, when, drain_m_per_h, soil=soil)
         _base(ax, z, rv, extent)
         im = ax.imshow(depth, cmap="Blues", vmin=0, vmax=2.5, extent=extent)
         _outlines(ax, bldg, color="0.1", lw=0.25)
@@ -367,7 +368,15 @@ def snapshots(
 
 
 def animation(
-    terrain, river, spill, tide, gelaende_m, drain_m_per_h, out: Path, bldg=None
+    terrain,
+    river,
+    spill,
+    tide,
+    gelaende_m,
+    drain_m_per_h,
+    out: Path,
+    bldg=None,
+    soil=None,
 ) -> Path:
     """GIF der Sturmtide (10-min-Schritte) mit Wasserstandskurve darunter."""
     plt = _plt()
@@ -400,7 +409,7 @@ def animation(
 
     def update(i):
         when, h = frames.index[i], frames.iloc[i]
-        depth = depth_at(sp, z, tide, when, drain_m_per_h)
+        depth = depth_at(sp, z, tide, when, drain_m_per_h, soil=soil)
         im.set_data(depth)
         dot.set_data([loc.index[i]], [h])
         wet_ha = (np.isfinite(depth) & vorland).sum() * 4 / 1e4  # 2-m-Zellen

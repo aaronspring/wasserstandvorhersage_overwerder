@@ -5,7 +5,9 @@ Laedt (einmalig, gecacht) die DGM1-Kacheln des LGV Hamburg, berechnet je
 1-m-Zelle die Ueberlaufhoehe vom Strom aus und daraus fuer eine
 Wasserstandskurve am Pegel Over: Beginn, Ende, nasse Dauer und maximale Tiefe.
 Beim Ablauf bleibt Stauwasser in Senken hinter Sommerdeichen bis zur
-Ueberlaufhoehe stehen (``--drain-cm-h`` laesst es sinken). Ergebnis:
+Ueberlaufhoehe stehen (``--drain-cm-h`` laesst es sinken). Mit ``--soil``
+schluckt der sandige Boden beim Auflauf erst Wasser (Vergleich mit/ohne in
+``vergleich_boden.csv``). Ergebnis:
 GeoTIFFs, eine Tabelle Gelaendehoehe -> Zeitpunkt und Grafiken (Uebersicht,
 Gelaendekarte, Querprofil, Verlauf; mit ``--animate`` zusaetzlich ein GIF).
 
@@ -14,6 +16,7 @@ Gelaendekarte, Querprofil, Verlauf; mit ``--animate`` zusaetzlich ein GIF).
     python inundation.py --recent --animate                 # hoechste Tide, 31 Tage
     python inundation.py --event 2013-12-06                 # Xaver (PEGELONLINE-Archiv)
     python inundation.py --demo --peak-cm 960               # synthetische Sturmflut
+    python inundation.py --event 2026-10-26 --soil          # mit Bodenspeicher
 """
 
 import argparse
@@ -41,13 +44,14 @@ def level_from_data_json(path: str) -> tuple[pd.Series, float]:
     return w, d.get("gauge_zero_m_nhn") or config.OVER_PNP_NHN_M
 
 
-def level_from_event(day: str) -> pd.Series:
-    """Minuetliche Over-Rohdaten von Vortag bis 2 Tage danach (Archiv)."""
+def level_from_event(day: str, days_before: float = 1.0) -> pd.Series:
+    """Minuetliche Over-Rohdaten ab ``days_before`` Tage vorher bis 2 Tage
+    danach (Archiv)."""
     from wasserstand_overwerder import history
 
     t = pd.Timestamp(day, tz="UTC")
     w = history.fetch_history(
-        "over", t - pd.Timedelta(days=1), t + pd.Timedelta(days=2)
+        "over", t - pd.Timedelta(days=days_before), t + pd.Timedelta(days=2)
     )
     return w.resample("5min").mean().dropna()
 
@@ -78,6 +82,35 @@ def area_mask(terrain: inundation.Terrain, bbox) -> np.ndarray:
     return ((y >= ymin) & (y <= ymax))[:, None] & ((x >= xmin) & (x <= xmax))[None, :]
 
 
+def soil_comparison(z, bare, soil, area, peak, step_m=0.2) -> pd.DataFrame:
+    """Je ``step_m``-Hoehenklasse: nasser Anteil und Median-Beginn (min vor dem
+    Scheitel) ohne und mit Bodenspeicher sowie die mediane Verzoegerung."""
+    sel = area & np.isfinite(z)
+    ref = peak.tz_localize(None).to_datetime64()
+
+    def rel(onset):
+        return (ref - onset[sel]) / np.timedelta64(1, "m")
+
+    df = pd.DataFrame(
+        {
+            "z_class": (np.floor(z[sel] / step_m) * step_m).round(2),
+            "ohne": rel(bare["onset"]),
+            "mit": rel(soil["onset"]),
+        }
+    )
+    df["delay"] = df["ohne"] - df["mit"]
+    g = df.groupby("z_class")
+    return pd.DataFrame(
+        {
+            "nass_ohne": g["ohne"].apply(lambda s: s.notna().mean()),
+            "nass_mit": g["mit"].apply(lambda s: s.notna().mean()),
+            "beginn_ohne_min": g["ohne"].median(),
+            "beginn_mit_min": g["mit"].median(),
+            "verzoegerung_min": g["delay"].median(),
+        }
+    )
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     src = ap.add_mutually_exclusive_group(required=True)
@@ -105,6 +138,35 @@ def main() -> None:
         default=config.INUNDATION_DRAIN_M_PER_H * 100.0,
         help="Ablauf von Stauwasser aus Senken in cm/h (Default 0: bleibt stehen)",
     )
+    ap.add_argument(
+        "--soil",
+        action="store_true",
+        help="Bodenspeicher: Sandboden schluckt beim Auflauf erst Wasser",
+    )
+    ap.add_argument(
+        "--soil-kf-cm-h",
+        type=float,
+        default=config.SOIL_KF_M_PER_H * 100.0,
+        help="Wasserleitfaehigkeit Oberboden in cm/h (Profil Overhaken: ~5)",
+    )
+    ap.add_argument(
+        "--soil-porosity",
+        type=float,
+        default=config.SOIL_POROSITY,
+        help="speicherbarer Porenraum (Luftkapazitaet, Profil Overhaken: 0,30)",
+    )
+    ap.add_argument(
+        "--groundwater",
+        type=float,
+        default=None,
+        help="Grundwasser in m NHN (Default: Over-Mittel der --gw-days Tage davor)",
+    )
+    ap.add_argument(
+        "--gw-days",
+        type=float,
+        default=config.SOIL_GW_DAYS,
+        help="Tage vor der Sturmtide fuer das Grundwasser-Mittel",
+    )
     ap.add_argument("--animate", action="store_true", help="zusaetzlich animation.gif")
     ap.add_argument(
         "--area-bbox",
@@ -122,7 +184,7 @@ def main() -> None:
     if args.data:
         w, gauge_zero = level_from_data_json(args.data)
     elif args.event:
-        w = level_from_event(args.event)
+        w = level_from_event(args.event, 1.0 + (args.gw_days if args.soil else 0.0))
     elif args.recent:
         w = level_recent()
     else:
@@ -150,11 +212,37 @@ def main() -> None:
     river = inundation.river_mask(terrain.z)
     spill = inundation.spill_elevation(terrain.z, river)
     drain = args.drain_cm_h / 100.0
-    timing = inundation.flood_timing(spill, terrain.z, tide, drain)
+    soil = None
+    if args.soil:
+        gw = args.groundwater
+        if gw is None:
+            gw = inundation.groundwater_from_level(level, tide.index[0], args.gw_days)
+        soil = inundation.Soil(
+            groundwater_m_nhn=gw,
+            porosity=args.soil_porosity,
+            kf_m_per_h=args.soil_kf_cm_h / 100.0,
+        )
+        print(
+            f"Bodenspeicher: Grundwasser {gw:.2f} m NHN, Porenraum "
+            f"{soil.porosity:.2f}, kf {args.soil_kf_cm_h:g} cm/h"
+        )
+    timing = inundation.flood_timing(spill, terrain.z, tide, drain, soil=soil)
 
     area = area_mask(terrain, args.area_bbox) & (spill < config.VORLAND_MAX_SPILL_M)
     table = inundation.height_timing_table(terrain.z, timing, area)
     table.to_csv(out / "hoehe_zeitpunkt.csv")
+    if soil is not None:
+        bare = inundation.flood_timing(spill, terrain.z, tide, drain)
+        cmp = soil_comparison(terrain.z, bare, timing, area, peak)
+        cmp = cmp[cmp["nass_ohne"] > 0]
+        cmp.to_csv(out / "vergleich_boden.csv", float_format="%.2f")
+        soaked = area & timing["soaked"]
+        print(
+            f"versickert vollstaendig (Oberflaeche bleibt trocken): "
+            f"{soaked.sum() / 1e4:.1f} ha\n"
+            f"Beginn ohne -> mit Boden (min vor Scheitel, Median je Hoehe):\n"
+            f"{cmp.to_string()}"
+        )
 
     rel_min = (
         timing["onset"] - peak.tz_localize(None).to_datetime64()
@@ -220,16 +308,18 @@ def main() -> None:
             terrain, river, spill, args.area_bbox, gelaende_m, out, bldg
         ),
         inundation_plot.profile(
-            terrain, river, spill, level, tide, peak, gelaende_m, drain, out, bldg
+            terrain, river, spill, level, tide, peak, gelaende_m, drain, out, bldg, soil
         ),
-        inundation_plot.snapshots(terrain, river, spill, tide, peak, drain, out, bldg),
+        inundation_plot.snapshots(
+            terrain, river, spill, tide, peak, drain, out, bldg, soil
+        ),
     ]
     if bldg is not None:
         plots.append(inundation_plot.buildings_map(terrain, river, bldg, peak, out))
     if args.animate:
         plots.append(
             inundation_plot.animation(
-                terrain, river, spill, tide, gelaende_m, drain, out, bldg
+                terrain, river, spill, tide, gelaende_m, drain, out, bldg, soil
             )
         )
     for p in plots:
