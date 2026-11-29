@@ -195,3 +195,15 @@ def test_groundwater_from_level():
     level = pd.Series(np.where(idx < idx[48], 5.0, 1.0), index=idx)
     gw = inundation.groundwater_from_level(level, idx[-1], days=2.0)
     np.testing.assert_allclose(gw, 1.0)
+
+
+def test_soil_defaults_from_profile():
+    from wasserstand_overwerder import config
+
+    # Narbe (Ah) ueber Sand in Reihe: zwischen beiden, nahe am Sand
+    kf = config.SOIL_KF_M_PER_H
+    assert config.SOIL_KF_TOP_M_PER_H < kf < config.SOIL_KF_SAND_M_PER_H
+    np.testing.assert_allclose(kf, 0.1344, atol=1e-4)
+    np.testing.assert_allclose(config.SOIL_POROSITY, 0.313)
+    soil = inundation.Soil(groundwater_m_nhn=1.0)
+    assert soil.kf_m_per_h == kf and soil.porosity == config.SOIL_POROSITY

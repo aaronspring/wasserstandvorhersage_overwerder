@@ -160,23 +160,30 @@ INUNDATION_PROFILE_LABELS = (
 # Ablauf von Stauwasser aus Senken (Siele/Versickerung), m/h. 0 = Wasser bleibt
 # bis zur Ueberlaufhoehe stehen; unbekannt, per --drain-cm-h variierbar.
 INUNDATION_DRAIN_M_PER_H = 0.0
-# Bodenspeicher beim Auflauf (inundation.py --soil, Default aus). Grundlage:
-# Bodenprofil 3488 des LGV (WFS Bodenkunde, 28.09.1988) mitten in Overhaken
-# (573225/5921586, 4,0 m NN, Wiese): 0-17 cm Sl2 (schwach lehmiger Sand),
-# 17-200 cm mSfs (feinsandiger Mittelsand) mit Go-Horizont, kein Gr bis 2 m.
-# Vor Ort liegt unter der Grasnarbe schon nach ~5 cm Sand (Beobachtung 2026;
-# das Profil von 1988 nennt 17 cm). Kf (gesaettigte Wasserleitfaehigkeit):
-# Oberboden 98-134 cm/d ~ 5 cm/h, Sand 340-372 cm/d ~ 15 cm/h. In Reihe
-# geschaltet (harmonisches Mittel ueber 1 m Befeuchtungstiefe) ergibt das
-# ~13,6 cm/h: die duenne Narbe bremst kaum. Speicherbarer Porenraum aus der
-# Luftkapazitaet (18 bzw. 32 Vol-%), gewichtet ~0,31.
+# Bodenspeicher beim Auflauf (inundation.py --soil, Default aus).
+# Bodenprofil 3488 des LGV Hamburg (WFS HH_WFS_Bodenkunde, Typen
+# app:bodenkunde_profil/_horizont): Pürckhauer-Bohrung vom 28.09.1988 mitten
+# in Overhaken (573225/5921586, 4,0 m NN, Wiese, Senkenbereich), beschrieben
+# nach KA3. Feldansprache: Bodenart, Grenzen. Luftkapazitaet (LK) und kf
+# (gesaettigte Wasserleitfaehigkeit, cm/d bei Trockenrohdichte .. Lagerungs-
+# dichte) sind Kennwerte aus der Bodenart, keine Labormessung.
+# (Horizont, Ober-, Untergrenze m, Bodenart, LK, kf_min cm/d, kf_max cm/d)
+SOIL_PROFILE_3488 = (
+    ("M-Ah", 0.00, 0.17, "Sl2", 0.18, 98.0, 134.0),
+    ("Go-M", 0.17, 2.00, "mSfs", 0.32, 340.0, 372.0),
+)
+# Vor Ort liegt unter der Grasnarbe schon nach ~5 cm Sand (Beobachtung 2026,
+# das Profil nennt 17 cm). Narbe mit den Werten des Ah, darunter der Sand.
 SOIL_TOP_M = 0.05
-SOIL_KF_TOP_M_PER_H = 0.05
-SOIL_KF_SAND_M_PER_H = 0.15
+_TOP, _SAND = SOIL_PROFILE_3488
+SOIL_KF_TOP_M_PER_H = (_TOP[5] + _TOP[6]) / 2 / 100 / 24  # ~4,8 cm/h
+SOIL_KF_SAND_M_PER_H = (_SAND[5] + _SAND[6]) / 2 / 100 / 24  # ~14,8 cm/h
+# Ueber 1 m Befeuchtungstiefe: kf in Reihe (harmonisch) ~13,4 cm/h, die duenne
+# Narbe bremst kaum; Porenraum = LK dickengewichtet ~0,31.
 SOIL_KF_M_PER_H = 1.0 / (
     SOIL_TOP_M / SOIL_KF_TOP_M_PER_H + (1.0 - SOIL_TOP_M) / SOIL_KF_SAND_M_PER_H
 )
-SOIL_POROSITY = 0.31
+SOIL_POROSITY = SOIL_TOP_M * _TOP[4] + (1.0 - SOIL_TOP_M) * _SAND[4]
 # Saugspannung an der Befeuchtungsfront (Green-Ampt, Sand ~5 cm, Rawls et al.
 # 1983); gibt die anfangs hoehere Versickerung (Sorptivitaet).
 SOIL_SUCTION_M = 0.05

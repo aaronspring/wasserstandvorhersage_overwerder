@@ -96,25 +96,76 @@ Oberfläche trocken (`soaked`).
   Im Sand ist die Tide nach wenigen Metern weggedämpft, mehrtägiger Windstau
   nicht. Ein einheitlicher Wert für das ganze Vorland.
 
-**Boden Overhaken** (LGV, WFS Bodenkunde, Profil 3488 vom 28.09.1988 bei
-573225/5921586, 4,0 m NN, Wiese, mitten in den Parzellen):
+### Boden Overhaken: Profil 3488 (LGV Hamburg)
 
-| Tiefe | Bodenart | Luftkapazität | kf |
-|---|---|---|---|
-| 0–17 cm | Sl2, schwach lehmiger Sand (M-Ah) | 18 Vol-% | 98–134 cm/d ≈ 5 cm/h |
-| 17–200 cm | mSfs, feinsandiger Mittelsand (Go-M) | 32 Vol-% | 340–372 cm/d ≈ 15 cm/h |
+**Quelle:** WFS „Bodenkunde Horizonte Profile“ des LGV Hamburg,
+`https://geodienste.hamburg.de/HH_WFS_Bodenkunde`, Feature-Typen
+`app:bodenkunde_profil` (Bohrpunkt) und `app:bodenkunde_horizont`
+(Schichten). Abfrage für den Modellausschnitt:
 
-Go-Merkmale ab 17 cm zeigen schwankendes Grundwasser, einen dauerhaft
-reduzierten Gr-Horizont gibt es bis 2 m nicht. Vor Ort ist unter der
-Grasnarbe schon nach **~5 cm** Sand (das Profil von 1988 nennt 17 cm). Die
-Schichten wirken in Reihe: Über 1 m Befeuchtungstiefe gemittelt
-(harmonisch, 5 cm mit 5 cm/h über 95 cm mit 15 cm/h) ergibt das
-**kf ≈ 13,6 cm/h**. Die dünne Narbe bremst also kaum. Defaults: n = 0,31,
-kf = 13,6 cm/h (`config.SOIL_*`). Hinter dem Hauptdeich liegt dagegen
-Flusskleimarsch (Ton, Grundwasser 70–80 cm unter Flur), für das Vorland
-nicht relevant. Die Profile kommen aus
-`https://geodienste.hamburg.de/HH_WFS_Bodenkunde` (Typen
-`app:bodenkunde_profil`, `app:bodenkunde_horizont`).
+```text
+https://geodienste.hamburg.de/HH_WFS_Bodenkunde?SERVICE=WFS&VERSION=2.0.0
+  &REQUEST=GetFeature&TYPENAMES=app:bodenkunde_horizont
+  &NAMESPACES=xmlns(app,http://www.deegree.org/app)
+  &BBOX=571500,5919000,575500,5923000,urn:ogc:def:crs:EPSG::25832
+  &OUTPUTFORMAT=text/csv
+```
+
+**Bohrpunkt** (`a_objectid` 3488):
+
+| | |
+|---|---|
+| Lage | 573225 / 5921586 (EPSG:25832), mitten in den Parzellen Overhaken |
+| Datum | 28.09.1988 |
+| Aufschluss | Pürckhauer-Linnemann-Bohrung (Bohrstock, keine Grube) |
+| Höhe | 4,0 m NN |
+| Relief / Nutzung | ebener Tiefenbereich (Senkenbereich) / Wiese |
+| Standard | Bodenkundliche Kartieranleitung KA3 (1982–1993) |
+
+**Horizonte** (`SOIL_PROFILE_3488` in `config.py`):
+
+| Tiefe | Horizont | Bodenart | Lagerung | LK | nFK | FK | kf (cm/d) |
+|---|---|---|---|---|---|---|---|
+| 0–17 cm | M-Ah | Sl2, schwach lehmiger Sand | Ld2 | 18 % | 18 % | 25 % | 98–134 |
+| 17–200 cm | Go-M | mSfs, feinsandiger Mittelsand | Ld2 | 32 % | 7 % | 11 % | 340–372 |
+
+LK = Luftkapazität (Poren, die bei Feldkapazität mit Luft gefüllt sind, also
+Wasser aufnehmen können), nFK/FK = (nutzbare) Feldkapazität, alle in Vol-%.
+kf = gesättigte Wasserleitfähigkeit bei Trockenrohdichte bzw. Lagerungsdichte.
+
+**Gemessen und abgeleitet:** In der Bohrung angesprochen wurden Bodenart,
+Horizontgrenzen, Farbe, Feuchte, Lagerung und Durchwurzelung. LK, nFK, FK und
+kf sind **Kennwerte**, die der Datensatz nach KA aus Bodenart und
+Lagerungsdichte zuordnet (auch als Klassen wie „sehr hoch“ geführt). Sie sind
+keine Labor- oder Feldmessung. „M“ markiert umgelagertes Material, „Go“
+schwankendes Grundwasser. Einen dauerhaft reduzierten Gr-Horizont gibt es bis
+2 m nicht, das Grundwasser steht also meist tiefer als ~2 m NN.
+
+**Beobachtung vor Ort (2026):** Unter der Grasnarbe ist schon nach
+**~5 cm** Sand, nicht erst nach 17 cm (`SOIL_TOP_M`). Die Narbe bekommt die
+Kennwerte des Ah, darunter gilt der Sand.
+
+**Ableitung der Modellparameter** (`config.py`, über 1 m Befeuchtungstiefe):
+
+| Parameter | Rechnung | Wert |
+|---|---|---|
+| kf Narbe | Mittel 98–134 cm/d | 4,8 cm/h |
+| kf Sand | Mittel 340–372 cm/d | 14,8 cm/h |
+| kf wirksam | in Reihe: 1 / (0,05/4,8 + 0,95/14,8) | **13,4 cm/h** |
+| Porenraum n | 0,05 · 18 % + 0,95 · 32 % | **0,31** |
+| Saugspannung ψ | Literaturwert Sand (Rawls et al. 1983) | 5 cm |
+| Speichertiefe max. | Profiltiefe ohne Gr | 2 m |
+
+Die dünne Narbe bremst kaum, der Sand bestimmt die Versickerung.
+
+Die übrigen Profile im Ausschnitt (3776 von 1986, drei von 2017) liegen
+hinter dem Hauptdeich in Flusskleimarsch (Ton, Grundwasser 70–80 cm unter
+Flur) und gelten nicht für das Vorland.
+
+**Prüfen vor Ort:** Ein einfacher Versickerungstest (Ring oder Rohr ein paar
+cm eindrücken, Wasser einfüllen, Absinken pro Zeit messen) auf ein bis zwei
+Parzellen würde kf direkt messen. Das Ergebnis gehört nach
+`SOIL_KF_M_PER_H` bzw. `--soil-kf-cm-h`.
 
 **Ergebnis** (synthetische Sturmtide wie `--demo`, Grundwasser ≈ 1,1 m NHN):
 
@@ -125,11 +176,11 @@ nicht relevant. Die Profile kommen aus
 | 957 cm | 40 cm/h | 5–10 min ab 3,6 m | 3,6 ha; Klasse 4,0 m: 17 % statt 100 % |
 | 880 cm (3,70 m NHN) | 5 cm/h | 0 min bis 3,4 m, dort 5 min | 0,8 ha; Klasse 3,6 m: 41 % statt 61 % nass |
 | 880 cm | 15 cm/h | ≤ 5 min | 2,9 ha; Klasse 3,6 m: 2 % statt 61 %; 331 statt 386 Gebäude erreicht |
-| **880 cm** | **13,6 cm/h (Default, 5 cm Narbe)** | ≤ 5 min | 2,4 ha; Klasse 3,6 m: 2 % statt 61 %; 349 statt 386 Gebäude erreicht |
-| **957 cm** | **13,6 cm/h (Default)** | ≤ 5 min | 0,5 ha; Klasse 4,2 m: 94 % statt 100 %; 4,4 m: 1 % statt 45 % |
+| **880 cm** | **13,4 cm/h (Default, 5 cm Narbe)** | ≤ 5 min | 2,4 ha; Klasse 3,6 m: 2 % statt 61 %; 349 statt 386 Gebäude erreicht |
+| **957 cm** | **13,4 cm/h (Default)** | ≤ 5 min | 0,5 ha; Klasse 4,2 m: 94 % statt 100 %; 4,4 m: 1 % statt 45 % |
 
 Auf dem steigenden Ast steigt die Sturmflut mit 30–80 cm/h deutlich schneller,
-als der Boden versickert (5–14 cm/h). Dort steht das Wasser sofort, der
+als der Boden versickert (5–13 cm/h). Dort steht das Wasser sofort, der
 Beginn ändert sich kaum. Wichtig wird der Boden nur in den obersten
 10–30 cm unter dem Scheitel: Dort steigt das Wasser langsam, und dünne
 Wasserfilme versickern. Die Badewanne überschätzt also vor allem, **ob** die
@@ -139,7 +190,7 @@ die Parzellen in den obersten ~20 cm unter dem Scheitel bleiben dann fast
 durchweg trocken.
 
 Grenzen: Ein Profil von 1988 (plus die Beobachtung zur Narbe) gilt für das
-ganze Vorland. Aufschüttungen in den
+ganze Vorland, und seine kf- und LK-Werte sind Kennwerte, keine Messungen. Aufschüttungen in den
 Gärten, Wege und versiegelte Flächen sind nicht abgebildet. Nachströmen in
 dünnen Schichten über Gras (Fließwiderstand) fehlt weiterhin, das würde die
 Front zusätzlich bremsen. Eingeschlossene Luft unter der Wasserfront kann die
