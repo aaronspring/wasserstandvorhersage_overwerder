@@ -79,8 +79,10 @@ später voll. Grenzen: Peilung 2022, Sandbänke und Priel verlagern sich;
    v = 0,3 m/s (`config.INUNDATION_FLOW_M_S`) ergibt das die **Fließzeit**.
 3. **Wasser zum Zeitpunkt *T*** (im Browser, `web/src/OverhakenMap.tsx`): Eine
    Zelle mit Fließzeit *t* sieht den Wasserstand von *T − t*.
-   * **Auflauf:** Die Zelle ist nass, sobald das laufende Maximum des
-     Wasserstands ihre Überlaufhöhe erreicht hat.
+   * **Auflauf:** Das Wasser erreicht die Zelle, sobald das laufende Maximum
+     des Wasserstands ihre Überlaufhöhe erreicht hat. Trockener Boden schluckt
+     dann zuerst Wasser (**Bodenspeicher**, siehe unten): Es steht erst, wenn
+     der Anstieg die Versickerung übersteigt.
    * **Ablauf:** Fällt der Strom, sinkt der Spiegel einer Zelle nur bis auf ihre
      Überlaufhöhe. Was über Priele mit dem Strom verbunden ist, läuft mit der
      Tide ab. Abflusslose Mulden behalten **Stauwasser**, das mit 10 cm/h
@@ -98,11 +100,118 @@ liegt die Fließzeit im Median bei 6 min, bei 90 % der Fläche unter 20 min,
 höchstens bei 32 min. Da die Tide vor dem Scheitel um 30–70 cm/h steigt,
 verschiebt das den Beginn nur leicht.
 
+## Bodenspeicher beim Auflauf
+
+Läuft die Flut über trockenes Land, schluckt der Sandboden zuerst Wasser. Die
+Karte rechnet je Zelle (`pondFn` in `OverhakenMap.tsx`), wann Wasser **steht**:
+
+* Versickerung seit dem ersten Kontakt (Philip):
+  `I(t) = S·√t + kf·t`, Sorptivität `S = √(2·kf·ψ·n)` (Green-Ampt).
+  Gezählt wird nur Zeit mit Verbindung zum Strom.
+* Speicher: `n · min(Gelände − Grundwasser, 2 m)`. Das Grundwasser folgt der
+  Elbe gedämpft: mittlerer Wasserstand der 3 Tage vor dem ersten Kontakt
+  (`SOIL_GW_DAYS`). Im Sand ist die Tide nach wenigen Metern weggedämpft,
+  mehrtägiger Windstau nicht.
+* Wasser steht, sobald die Tiefe `min(I(t), Speicher)` erreicht, also sobald
+  der Anstieg schneller ist als die Versickerung. Danach speist die Elbe nach,
+  die Tiefe ist wieder die der Badewanne.
+* Erreicht das Wasser eine Zelle nur kurz und flach, versickert alles. Die
+  Zelle bleibt an der Oberfläche trocken, der Hover zeigt „Wasser versickert
+  im Boden“. Gebäude gelten erst als erreicht, wenn dort Wasser steht.
+* Zellen, die schon am Anfang der Kurve nass sind, gelten als gesättigt.
+
+**Wirkung:** Auf dem steigenden Ast steigt eine Sturmflut mit 30–80 cm/h
+schneller, als der Boden versickert (~13 cm/h). Dort steht das Wasser fast
+sofort, der Beginn verschiebt sich um höchstens einige Minuten. Wichtig wird
+der Boden in den obersten 10–30 cm unter dem Scheitel: Dort steigt das Wasser
+langsam, und dünne Wasserfilme versickern. Die Badewanne überschätzt also vor
+allem, **ob** die höchsten Parzellen nass werden. Eine Python-Studie mit
+synthetischer Sturmtide (880 cm am Pegel Over, ohne Fließzeit) ergab: 2,4 ha
+versickern ganz; auf 3,6–3,8 m NHN werden 2 % statt 61 % nass; 349 statt 386
+Gebäude im Vorland erreicht. Mit 5 cm/h (lehmiger Oberboden wie im Profil)
+wären es nur 0,8 ha.
+
+### Boden: Profil 3488 (LGV Hamburg)
+
+**Quelle:** WFS „Bodenkunde Horizonte Profile“ des LGV Hamburg,
+`https://geodienste.hamburg.de/HH_WFS_Bodenkunde`, Feature-Typen
+`app:bodenkunde_profil` (Bohrpunkt) und `app:bodenkunde_horizont`
+(Schichten). Abfrage für den Modellausschnitt:
+
+```text
+https://geodienste.hamburg.de/HH_WFS_Bodenkunde?SERVICE=WFS&VERSION=2.0.0
+  &REQUEST=GetFeature&TYPENAMES=app:bodenkunde_horizont
+  &NAMESPACES=xmlns(app,http://www.deegree.org/app)
+  &BBOX=571500,5919000,575500,5923000,urn:ogc:def:crs:EPSG::25832
+  &OUTPUTFORMAT=text/csv
+```
+
+**Bohrpunkt** (`a_objectid` 3488):
+
+| | |
+|---|---|
+| Lage | 573225 / 5921586 (EPSG:25832), mitten in den Parzellen Overhaken |
+| Datum | 28.09.1988 |
+| Aufschluss | Pürckhauer-Linnemann-Bohrung (Bohrstock, keine Grube) |
+| Höhe | 4,0 m NN |
+| Relief / Nutzung | ebener Tiefenbereich (Senkenbereich) / Wiese |
+| Standard | Bodenkundliche Kartieranleitung KA3 (1982–1993) |
+
+**Horizonte** (`SOIL_PROFILE_3488` in `config.py`):
+
+| Tiefe | Horizont | Bodenart | Lagerung | LK | nFK | FK | kf (cm/d) |
+|---|---|---|---|---|---|---|---|
+| 0–17 cm | M-Ah | Sl2, schwach lehmiger Sand | Ld2 | 18 % | 18 % | 25 % | 98–134 |
+| 17–200 cm | Go-M | mSfs, feinsandiger Mittelsand | Ld2 | 32 % | 7 % | 11 % | 340–372 |
+
+LK = Luftkapazität (Poren, die bei Feldkapazität mit Luft gefüllt sind, also
+Wasser aufnehmen können), nFK/FK = (nutzbare) Feldkapazität, alle in Vol-%.
+kf = gesättigte Wasserleitfähigkeit bei Trockenrohdichte bzw. Lagerungsdichte.
+
+**Gemessen und abgeleitet:** In der Bohrung angesprochen wurden Bodenart,
+Horizontgrenzen, Farbe, Feuchte, Lagerung und Durchwurzelung. LK, nFK, FK und
+kf sind **Kennwerte**, die der Datensatz nach KA aus Bodenart und
+Lagerungsdichte zuordnet (auch als Klassen wie „sehr hoch“ geführt). Sie sind
+keine Labor- oder Feldmessung. „M“ markiert umgelagertes Material, „Go“
+schwankendes Grundwasser. Einen dauerhaft reduzierten Gr-Horizont gibt es bis
+2 m nicht, das Grundwasser steht also meist tiefer als ~2 m NN.
+
+**Beobachtung vor Ort (2026):** Unter der Grasnarbe ist schon nach
+**~5 cm** Sand, nicht erst nach 17 cm (`SOIL_TOP_M`). Die Narbe bekommt die
+Kennwerte des Ah, darunter gilt der Sand.
+
+**Ableitung der Modellparameter** (`config.py`, über 1 m Befeuchtungstiefe):
+
+| Parameter | Rechnung | Wert |
+|---|---|---|
+| kf Narbe | Mittel 98–134 cm/d | 4,8 cm/h |
+| kf Sand | Mittel 340–372 cm/d | 14,8 cm/h |
+| kf wirksam | in Reihe: 1 / (0,05/4,8 + 0,95/14,8) | **13,4 cm/h** |
+| Porenraum n | 0,05 · 18 % + 0,95 · 32 % | **0,31** |
+| Saugspannung ψ | Literaturwert Sand (Rawls et al. 1983) | 5 cm |
+| Speichertiefe max. | Profiltiefe ohne Gr | 2 m |
+
+Die dünne Narbe bremst kaum, der Sand bestimmt die Versickerung.
+
+Die übrigen Profile im Ausschnitt (3776 von 1986, drei von 2017) liegen
+hinter dem Hauptdeich in Flusskleimarsch (Ton, Grundwasser 70–80 cm unter
+Flur) und gelten nicht für das Vorland.
+
+**Prüfen vor Ort:** Ein einfacher Versickerungstest (Ring oder Rohr ein paar
+cm eindrücken, Wasser einfüllen, Absinken pro Zeit messen) auf ein bis zwei
+Parzellen würde kf direkt messen. Das Ergebnis gehört nach
+`config.SOIL_KF_TOP_M_PER_H`/`SOIL_KF_SAND_M_PER_H` (danach Asset neu
+erzeugen).
+
+
 **Grenzen:**
 * Es ist ein Badewannenmodell mit Verbindung und konstanter Fließgeschwindigkeit,
   ohne Durchflussmengen: Ein schmaler Durchlass füllt eine große Senke in
   Wirklichkeit langsamer. Dafür bräuchte es ein 2D-Modell (z. B. LISFLOOD-FP).
-* Die Versickerungsrate ist angenommen.
+* Die Versickerungsrate von Stauwasser ist angenommen. Die Bodenparameter
+  stammen aus einem Profil von 1988 (Kennwerte, keine Messung) und einer
+  Beobachtung zur Narbe; sie gelten einheitlich für das ganze Vorland.
+  Eingeschlossene Luft unter der Wasserfront kann die Versickerung senken.
 * Die Wasserspiegellage von Over gilt für das ganze Vorland (Over liegt
   gegenüber, km 605,3).
 * Zäune, Lauben und Sandsäcke sind nicht im DGM enthalten.
@@ -135,20 +244,21 @@ nach der Wassertiefe über der Bodenhöhe ein.
 - **Zeitpunkt:** Hover im Chart; ein Klick fixiert ihn („fixiert“), der nächste
   Klick löst ihn wieder; ohne beides „jetzt“. Auf Touch-Geräten setzt nur das
   Tippen (fixieren) den Zeitpunkt.
-- **Hover auf der Karte:** Wassertiefe, Geländehöhe und Fließzeit an der Stelle.
+- **Hover auf der Karte:** Wassertiefe (oder „Wasser versickert im Boden“),
+  Geländehöhe und Fließzeit an der Stelle.
 - **Kartenstile:** Satellit (Default, Luftbild 2024), Höhen (Höhenstufen mit
   Schummerung), Atlas (hell, 1-m-Höhenlinien). Die Wahl merkt sich der Browser.
   Fehlt das Luftbild im Asset, zeigt die Karte „Höhen“.
 - **Asset** `web/public/overhaken.json` (2-m-Raster des Ausschnitts
   `INUNDATION_VIEW`: Gelände, Überlaufhöhe, Klassen Land/Elbe/sonstiges Wasser,
   Schummerung, Fließzeit in Minuten; Gebäude, Beschriftungen, PNP,
-  Versickerung) und `web/public/overhaken_dop.jpg`. Beide sind eingecheckt, der
+  Versickerung, Bodenparameter `soil`) und `web/public/overhaken_dop.jpg`. Beide sind eingecheckt, der
   Deploy braucht kein Python dafür.
 
 ## Asset erzeugen
 
 Nur nötig, wenn sich Ausschnitt oder Parameter in `config.py` ändern
-(`INUNDATION_*`, `OVERHAKEN_BBOX`, `DOP_*`):
+(`INUNDATION_*`, `SOIL_*`, `OVERHAKEN_BBOX`, `DOP_*`):
 
 ```bash
 uv sync --extra gelaende

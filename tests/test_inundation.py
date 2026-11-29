@@ -55,3 +55,17 @@ def test_spill_with_riverbed_beach_dries_and_land_unchanged():
     # Vorland und Senke hinter dem Sommerdeich wie bisher
     assert np.allclose(new[:, 6:], old[:, 6:])
     assert np.allclose(new[:, 9:11], 4.0)
+
+
+def test_soil_params_from_profile():
+    """Bodenspeicher der Web-Karte: LGV-Profil 3488 mit 5-cm-Narbe ueber Sand,
+    kf in Reihe geschaltet (zwischen Narbe und Sand, nahe am Sand)."""
+    from wasserstand_overwerder import config
+    from wasserstand_overwerder.inundation_web import soil_params
+
+    assert config.SOIL_KF_TOP_M_PER_H < config.SOIL_KF_M_PER_H
+    assert config.SOIL_KF_M_PER_H < config.SOIL_KF_SAND_M_PER_H
+    p = soil_params()
+    assert p["kf_m_per_h"] == pytest.approx(0.1344, abs=1e-4)
+    assert p["porosity"] == pytest.approx(0.313)
+    assert set(p) == {"porosity", "kf_m_per_h", "suction_m", "max_depth_m", "gw_days"}

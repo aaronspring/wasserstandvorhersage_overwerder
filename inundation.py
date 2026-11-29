@@ -81,6 +81,7 @@ def main() -> None:
         gauge_zero_m_nhn=config.OVER_PNP_NHN_M,
         drain_m_per_h=config.INUNDATION_DRAIN_M_PER_H,
         flow_m_s=config.INUNDATION_FLOW_M_S,
+        soil=inundation_web.soil_params(),
         area_bbox=config.OVERHAKEN_BBOX,
         bldg=bldg,
         labels=config.INUNDATION_MAP_LABELS,

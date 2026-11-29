@@ -44,7 +44,7 @@ tests/test_history.py    Parsing/Parquet-Tests fuers Archiv (netzwerkfrei)
 tests/test_hfhub.py      Dataset-Card/Upload-Pattern-Tests (netzwerkfrei)
 tests/test_surge_events.py Ereignis-Kurven fuer die Karte (netzwerkfrei)
 tests/test_alerts.py     Event-Erkennung + Issue-Abgleich (plan), netzwerkfrei
-tests/test_inundation.py Flussbett (DGM-W): Auffuellen, Rinne, Ueberlaufhoehe (netzfrei)
+tests/test_inundation.py Flussbett (DGM-W), Ueberlaufhoehe, Bodenparameter (netzfrei)
 ```
 
 Die Web-App ist statisch: `export_web.py` schreibt `data.json`, das React-Frontend
@@ -166,7 +166,7 @@ cd web && npm run dev                    # Frontend lokal (data.json vorher erze
   Im ZIP fehlende Kacheln (Niedersachsen) stehen in `out/dgm1/absent.txt`.
   Extra `gelaende` ist optional und wird lazy importiert. Ausschnitt,
   Beschriftungen, Versickerung (10 cm/h) und Fliessgeschwindigkeit (0,3 m/s)
-  in `config.INUNDATION_*`.
+  in `config.INUNDATION_*`, Bodenspeicher in `config.SOIL_*`.
   Flussbett: DGM-W 2022 der WSV (`config.DGMW_URL`, dl-de/zero-2.0) fuellt die
   Elbe-Luecke des DGM1 (`fill_riverbed`), Quelle ist nur die Rinne unter
   `config.ELBE_RINNE_MAX_M_NHN` (`channel_mask`); die Karte zeigt
@@ -191,9 +191,11 @@ cd web && npm run dev                    # Frontend lokal (data.json vorher erze
   verschoben); erneuter Klick oder "Zurueck zur Vorhersage" loest es;
   Kopplung ueber `web/src/cursor.ts` (kein App-Re-Render pro Mausbewegung).
   Tiefe wird im Browser gerechnet (Badewanne mit Verbindung, Stauwasser
-  versickert, Fliesszeit je Zelle) aus dem statischen, eingecheckten
+  versickert, Fliesszeit je Zelle, Bodenspeicher beim Auflauf: `pondFn`,
+  Parameter `config.SOIL_*` aus LGV-Bodenprofil 3488 + 5-cm-Narbe ueber Sand,
+  kf ~13,4 cm/h, im Asset unter `soil`) aus dem statischen, eingecheckten
   `web/public/overhaken.json` (2-m-Raster, Over-PNP -5,098 m) und
-  `overhaken_dop.jpg`. Nach Aenderung von `config.INUNDATION_*`,
+  `overhaken_dop.jpg`. Nach Aenderung von `config.INUNDATION_*`, `SOIL_*`,
   `OVERHAKEN_BBOX` oder `DOP_*` mit `inundation.py` neu erzeugen.
 - Sprache: Doku/CLI-Ausgaben auf Deutsch, Bezeichner im Code auf Englisch.
 
