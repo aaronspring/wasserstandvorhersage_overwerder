@@ -242,6 +242,41 @@ INUNDATION_MAP_LABELS = (
 # Ueberlaufhoehe stehen). 10 cm/h: sandiges Vorland, untere Spanne fuer Sand,
 # da das Grundwasser hoch steht; angenommen, keine Messung.
 INUNDATION_DRAIN_M_PER_H = 0.10
+# Bodenspeicher beim Auflauf (Web-Karte): Trockener Boden schluckt erst
+# Wasser; Oberflaechenwasser steht, wenn der Anstieg die Versickerung
+# uebersteigt (docs/INUNDATION.md).
+# Bodenprofil 3488 des LGV Hamburg (WFS HH_WFS_Bodenkunde, Typen
+# app:bodenkunde_profil/_horizont): Pürckhauer-Bohrung vom 28.09.1988 mitten
+# in Overhaken (573225/5921586, 4,0 m NN, Wiese, Senkenbereich), beschrieben
+# nach KA3. Feldansprache: Bodenart, Grenzen. Luftkapazitaet (LK) und kf
+# (gesaettigte Wasserleitfaehigkeit, cm/d bei Trockenrohdichte .. Lagerungs-
+# dichte) sind Kennwerte aus der Bodenart, keine Labormessung.
+# (Horizont, Ober-, Untergrenze m, Bodenart, LK, kf_min cm/d, kf_max cm/d)
+SOIL_PROFILE_3488 = (
+    ("M-Ah", 0.00, 0.17, "Sl2", 0.18, 98.0, 134.0),
+    ("Go-M", 0.17, 2.00, "mSfs", 0.32, 340.0, 372.0),
+)
+# Vor Ort liegt unter der Grasnarbe schon nach ~5 cm Sand (Beobachtung 2026,
+# das Profil nennt 17 cm). Narbe mit den Werten des Ah, darunter der Sand.
+SOIL_TOP_M = 0.05
+_TOP, _SAND = SOIL_PROFILE_3488
+SOIL_KF_TOP_M_PER_H = (_TOP[5] + _TOP[6]) / 2 / 100 / 24  # ~4,8 cm/h
+SOIL_KF_SAND_M_PER_H = (_SAND[5] + _SAND[6]) / 2 / 100 / 24  # ~14,8 cm/h
+# Ueber 1 m Befeuchtungstiefe: kf in Reihe (harmonisch) ~13,4 cm/h, die duenne
+# Narbe bremst kaum; Porenraum = LK dickengewichtet ~0,31.
+SOIL_KF_M_PER_H = 1.0 / (
+    SOIL_TOP_M / SOIL_KF_TOP_M_PER_H + (1.0 - SOIL_TOP_M) / SOIL_KF_SAND_M_PER_H
+)
+SOIL_POROSITY = SOIL_TOP_M * _TOP[4] + (1.0 - SOIL_TOP_M) * _SAND[4]
+# Saugspannung an der Befeuchtungsfront (Green-Ampt, Sand ~5 cm, Rawls et al.
+# 1983); gibt die anfangs hoehere Versickerung (Sorptivitaet).
+SOIL_SUCTION_M = 0.05
+# Maechtigkeit des Speichers hoechstens bis zur Profiltiefe (2 m, kein Gr).
+SOIL_MAX_DEPTH_M = 2.0
+# Grundwasser folgt der Elbe gedaempft: Mittel des Over-Wasserstands ueber so
+# viele Tage vor der Sturmtide (Tide selbst ist nach wenigen Metern im Sand
+# weggedaempft, mehrtaegiger Windstau nicht).
+SOIL_GW_DAYS = 3.0
 # Fliessgeschwindigkeit beim flachen Ueberstroemen von Wiese/Parzellen (Manning:
 # h 0,3 m, n 0,05, Gefaelle 1 promille -> ~0,3 m/s). Verzoegerung je Zelle =
 # Fliessweg vom Strom / v (inundation.travel_distance).

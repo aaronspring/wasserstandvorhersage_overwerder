@@ -10,6 +10,8 @@ import type { Payload, Point } from "./types";
 // Wasserstands ihre Ueberlaufhoehe erreicht; Spiegel = max(Wasserstand,
 // Ueberlaufhoehe - Versickerung seit dem letzten Kontakt zum Strom), Tiefe =
 // Spiegel - Gelaende. Stauwasser in Senken versickert also (Sandboden).
+// Trockener Boden schluckt beim Auflauf zuerst Wasser: Oberflaechenwasser steht
+// erst, wenn der Anstieg die Versickerung uebersteigt (Bodenspeicher, `pondFn`).
 // Gelaende-Asset aus `inundation.py` (web/public/overhaken.json),
 // Methodik in docs/INUNDATION.md.
 
@@ -53,10 +55,21 @@ interface Asset {
   cls: string;
   shade: string;
   flow_m_s?: number | null;
+  soil?: Soil | null;
   lag_min?: string | null;
   photo?: { file: string; credit: string } | null;
   labels: [string, number, number][];
   buildings: Building[];
+}
+
+// Bodenspeicher (config.SOIL_*): Porenraum, Wasserleitfaehigkeit, Saugspannung,
+// max. Maechtigkeit ueber dem Grundwasser, Tage fuers Grundwasser-Mittel.
+interface Soil {
+  porosity: number;
+  kf_m_per_h: number;
+  suction_m: number;
+  max_depth_m: number;
+  gw_days: number;
 }
 
 interface Grid {
@@ -190,21 +203,145 @@ function surfaceFn(L: Level, lv: LevelAt, drainCmH: number) {
   };
 }
 
+// Kumulative Versickerung (cm) nach `hrs` Stunden Wasser auf der Zelle
+// (Philip): S*sqrt(t) + kf*t, Sorptivitaet S = sqrt(2*kf*Saugspannung*Porenraum).
+function infiltratedCm(s: Soil, hrs: number): number {
+  const kf = s.kf_m_per_h * 100;
+  const sorp = Math.sqrt(2 * kf * s.suction_m * 100 * s.porosity);
+  return sorp * Math.sqrt(hrs) + kf * hrs;
+}
+
+// Zeitpunkt (ms), ab dem auf einer Zelle (Ueberlaufhoehe `spill`, Gelaende `z`,
+// cm NHN) Wasser steht; Infinity = nie (nicht erreicht oder ganz versickert).
+// Ohne Boden: sobald der Wasserstand die Ueberlaufhoehe erreicht. Mit Boden
+// schluckt der Porenraum ueber dem Grundwasser erst Wasser: Es steht, sobald die
+// Tiefe die bisherige Versickerung (hoechstens den Porenraum) uebersteigt, also
+// sobald das Wasser schneller steigt, als der Boden versickert. Gezaehlt wird
+// nur Zeit mit Verbindung zum Strom; zwischen Stuetzpunkten linear, der
+// Zeitpunkt wird im Intervall per Bisektion bestimmt. Grundwasser = mittlerer
+// Wasserstand der `gw_days` Tage vor dem ersten Kontakt (folgt der Elbe
+// gedaempft); ist die Kurve dafuer zu kurz (Szenarien, ~3 Tage), das Mittel
+// ihres ersten Tages. Zellen, die schon am Anfang der Kurve nass sind, gelten
+// als gesaettigt. Haengt nur von der Kurve ab, nicht vom Zeitpunkt; ganzzahlige
+// Zellwerte werden je (spill, z) gecacht.
+function pondFn(L: Level, soil: Soil | null) {
+  const n = L.t.length;
+  const pre = [0];
+  for (const x of L.v) pre.push(pre[pre.length - 1] + x);
+  // sufMax[k] = max(v[k..n-1]), nicht steigend: hoechster kuenftiger Stand.
+  const sufMax = new Array<number>(n);
+  for (let k = n - 1, m = -Infinity; k >= 0; k--) {
+    m = Math.max(m, L.v[k]);
+    sufMax[k] = m;
+  }
+  const firstAtLeast = (arr: number[], x: number) => {
+    let lo = 0;
+    let hi = arr.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (arr[mid] >= x) hi = mid;
+      else lo = mid + 1;
+    }
+    return lo;
+  };
+  const day1 = Math.max(firstAtLeast(L.t, L.t[0] + 864e5), 1);
+  const baseGw = pre[day1] / day1;
+
+  const compute = (spill: number, z: number): number => {
+    const i = firstAtLeast(L.runMax, spill);
+    if (i >= n) return Infinity;
+    // runMax[i-1] < spill <= v[i] -> Kreuzung linear interpolieren
+    const reach =
+      i > 0
+        ? L.t[i - 1] + ((spill - L.v[i - 1]) / (L.v[i] - L.v[i - 1])) * (L.t[i] - L.t[i - 1])
+        : L.t[0];
+    if (!soil || i === 0) return reach;
+    const from = reach - soil.gw_days * 864e5;
+    let gw = baseGw;
+    if (from >= L.t[0]) {
+      const a = firstAtLeast(L.t, from);
+      gw = i > a ? (pre[i] - pre[a]) / (i - a) : L.v[i - 1];
+    }
+    const cap = soil.porosity * Math.min(Math.max(z - gw, 0), soil.max_depth_m * 100);
+    if (cap <= 0) return reach;
+    const lost = (wetH: number) => Math.min(infiltratedCm(soil, wetH), cap);
+    let wetH = 0;
+    let t0 = reach;
+    let v0 = spill;
+    for (let k = i; k < n; k++) {
+      // Der hoechste kuenftige Stand reicht nicht mehr ueber die bisherige
+      // Versickerung (die nur waechst) -> hier steht nie Wasser.
+      if (sufMax[k] < spill || sufMax[k] - z <= lost(wetH)) return Infinity;
+      const t1 = L.t[k];
+      const v1 = L.v[k];
+      const dh = (t1 - t0) / 3.6e6;
+      // Stunden mit Verbindung im Teilintervall [t0, t0 + f*(t1-t0)].
+      const above = (f: number): number => {
+        if (v0 >= spill && v1 >= spill) return f * dh;
+        if (v0 < spill && v1 < spill) return 0;
+        const c = (spill - v0) / (v1 - v0);
+        return (v0 >= spill ? Math.min(f, c) : Math.max(0, f - c)) * dh;
+      };
+      const stands = (f: number): boolean => {
+        const v = v0 + f * (v1 - v0);
+        return v >= spill && v - z > lost(wetH + above(f));
+      };
+      if (stands(1)) {
+        if (stands(0)) return t0;
+        let lo = 0;
+        let hi = 1;
+        for (let it = 0; it < 12; it++) {
+          const mid = (lo + hi) / 2;
+          if (stands(mid)) hi = mid;
+          else lo = mid;
+        }
+        return t0 + hi * (t1 - t0);
+      }
+      wetH += above(1);
+      t0 = t1;
+      v0 = v1;
+    }
+    return Infinity;
+  };
+
+  const cache = new Map<number, number>();
+  return (spill: number, z: number): number => {
+    if (!Number.isInteger(spill) || !Number.isInteger(z)) return compute(spill, z);
+    const key = (spill + 32768) * 65536 + (z + 32768);
+    let res = cache.get(key);
+    if (res == null) {
+      res = compute(spill, z);
+      cache.set(key, res);
+    }
+    return res;
+  };
+}
+
 // Wasser je Fliesszeit: Eine Zelle, die `lag` Minuten Fliessweg vom Strom
 // entfernt liegt, sieht den Wasserstand von vor `lag` Minuten (laufendes
 // Maximum, Spiegel, Versickerung). Je Fliesszeit gecacht (ganze Minuten).
 interface Water {
   max: number;
   surface: (spill: number) => number;
+  /** Steht Wasser auf der Zelle (erreicht und nicht mehr vom Boden geschluckt)? */
+  wet: (spill: number, z: number) => boolean;
+  /** Mit dem Strom verbunden, aber das Wasser versickert bisher ganz im Boden. */
+  soaking: (spill: number, z: number) => boolean;
 }
 
-function waterFn(L: Level, when: number, drainCmH: number) {
+function waterFn(L: Level, when: number, drainCmH: number, pond: (s: number, z: number) => number) {
   const cache = new Map<number, Water>();
   return (lag: number): Water => {
     let w = cache.get(lag);
     if (!w) {
       const lv = levelAt(L, when - lag * 60_000);
-      w = { max: lv.max, surface: surfaceFn(L, lv, drainCmH) };
+      const max = lv.max;
+      w = {
+        max,
+        surface: surfaceFn(L, lv, drainCmH),
+        wet: (sp, z) => sp <= max && pond(sp, z) <= lv.at,
+        soaking: (sp, z) => lv.now >= sp && pond(sp, z) > lv.at,
+      };
       cache.set(lag, w);
     }
     return w;
@@ -221,11 +358,6 @@ function bedDepth(g: Grid, i: number, wa: Water): number | null {
   return sp <= wa.max ? wa.surface(sp) - z : 0;
 }
 
-// Erster Zeitpunkt, an dem der Wasserstand `cm` erreicht (oder null).
-function firstReach(L: Level, cm: number): number | null {
-  const i = L.runMax.findIndex((x) => x >= cm);
-  return i < 0 ? null : L.t[i];
-}
 
 // Fliesszeit (min) am Gebaeude: Zelle unter dem Grundriss-Schwerpunkt.
 function buildingLag(g: Grid, ring: [number, number][]): number {
@@ -355,7 +487,7 @@ function paint(
       rgb = [0, 0, 0];
       const sp = g.spill[i];
       const wa = water(g.lag ? g.lag[i] : 0);
-      if (g.cls[i] === LAND && sp !== nodata && sp <= wa.max) {
+      if (g.cls[i] === LAND && sp !== nodata && wa.wet(sp, g.z[i])) {
         const d = wa.surface(sp) - g.z[i];
         if (d >= 1) {
           rgb = depthRgb(d);
@@ -377,8 +509,8 @@ function paint(
       rgb = landRgb(style, z, s, edge);
       const sp = g.spill[i];
       const wa = water(g.lag ? g.lag[i] : 0);
-      if (sp !== nodata && sp <= wa.max) {
-        const d = wa.surface(sp) - g.z[i];
+      if (sp !== nodata && wa.wet(sp, z)) {
+        const d = wa.surface(sp) - z;
         if (d >= 1) {
           const c = depthRgb(d);
           const k = 0.8;
@@ -532,10 +664,13 @@ export default function OverhakenMap({
   );
   const lv = level ? levelAt(level, when) : null;
   const drainCmH = (grid?.a.drain_m_per_h ?? 0) * 100;
+  const soil = grid?.a.soil ?? null;
+  // Zeitunabhaengig je Kurve: wann auf einer Zelle Wasser steht.
+  const pond = useMemo(() => (level ? pondFn(level, soil) : null), [level, soil]);
   const water = useMemo(
-    () => (level && lv ? waterFn(level, lv.at, drainCmH) : null),
+    () => (level && lv && pond ? waterFn(level, lv.at, drainCmH, pond) : null),
     // lv ist aus level/when abgeleitet; at (ms) reicht als Abhaengigkeit.
-    [level, lv?.at, drainCmH],
+    [level, lv?.at, drainCmH, pond],
   );
 
   const zoom = useZoom(frame, !!(grid && level && lv && water));
@@ -554,7 +689,7 @@ export default function OverhakenMap({
   }, [grid, water, dark, style]);
 
   const bldg = useMemo(() => {
-    if (!grid || !level) return [];
+    if (!grid || !level || !pond) return [];
     return grid.a.buildings.map((b) => ({
       ...b,
       points: b.ring.map(([x, y]) => `${x},${grid.a.height * grid.a.cell_m - y}`).join(" "),
@@ -568,11 +703,11 @@ export default function OverhakenMap({
         b.spill_m == null
           ? null
           : (() => {
-              const t = firstReach(level, b.spill_m * 100);
-              return t == null ? null : t + buildingLag(grid, b.ring) * 60_000;
+              const t = pond(b.spill_m * 100, b.base_m * 100);
+              return Number.isFinite(t) ? t + buildingLag(grid, b.ring) * 60_000 : null;
             })(),
     }));
-  }, [grid, level]);
+  }, [grid, level, pond]);
 
   if (missing) return null;
   if (!grid || !level || !lv || !water) {
@@ -587,7 +722,8 @@ export default function OverhakenMap({
   const forecast = lv.at > level.obsEnd;
   const status = bldg.map((b) => {
     const wa = water(b.lag);
-    if (b.spill_m == null || b.spill_m * 100 > wa.max) return null;
+    if (b.spill_m == null) return null;
+    if (!wa.wet(b.spill_m * 100, b.base_m * 100)) return null;
     const d = wa.surface(b.spill_m * 100) - b.base_m * 100;
     return d >= 1 ? d : null;
   });
@@ -627,9 +763,10 @@ export default function OverhakenMap({
       const sp = grid.spill[i];
       const lag = grid.lag ? grid.lag[i] : 0;
       const wa = water(lag);
-      const d = sp !== a.nodata && sp <= wa.max ? wa.surface(sp) - z : 0;
+      const d = sp !== a.nodata && wa.wet(sp, z) ? wa.surface(sp) - z : 0;
+      const soaking = sp !== a.nodata && wa.soaking(sp, z);
       probeText = [
-        d >= 1 ? `Wassertiefe ${m(d)} m` : "trocken",
+        d >= 1 ? `Wassertiefe ${m(d)} m` : soaking ? "Wasser versickert im Boden" : "trocken",
         `Gelände ${m(z)} m NHN`,
       ];
       if (grid.lag && sp !== a.nodata) probeText.push(`Fließzeit vom Strom ${lag} min`);
@@ -839,6 +976,14 @@ export default function OverhakenMap({
           nasse Flächen;
           Stauwasser in Senken versickert mit {Math.round(drainCmH)} cm/h
           (Sandboden, angenommen).
+          {soil && (
+            <>
+              {" "}
+              Trockener Sandboden schluckt beim Auflauf erst Wasser (
+              {String(Math.round(soil.kf_m_per_h * 1000) / 10).replace(".", ",")} cm/h,
+              Bodenprofil LGV); dünne Wasserfilme am Rand versickern.
+            </>
+          )}
           <br />
           Geodaten:{" "}
           <a href="https://suche.transparenz.hamburg.de/dataset/digitales-hoehenmodell-hamburg-dgm-16" target="_blank" rel="noreferrer">

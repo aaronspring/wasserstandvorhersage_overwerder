@@ -4,9 +4,12 @@ Die Web-App rechnet die Wassertiefe zum gewaehlten Zeitpunkt selbst: Zelle
 nass, sobald das laufende Maximum des Wasserstands ihre Ueberlaufhoehe
 erreicht; Spiegel = max(Wasserstand, Ueberlaufhoehe - Versickerung seit dem
 letzten Kontakt), Tiefe = Spiegel - Gelaende, jeweils um die Fliesszeit der
-Zelle verzoegert. Dafuer braucht sie nur Gelaende, Ueberlaufhoehe, Klassen
-(Land/Elbe/sonstiges Wasser), Schummerung, Fliesszeit und die Gebaeude -
-alles zeitunabhaengig, daher einmal erzeugt und eingecheckt.
+Zelle verzoegert. Trockener Boden schluckt dabei zuerst Wasser
+(Bodenspeicher, ``soil_params``): Oberflaechenwasser steht erst, wenn der
+Anstieg die Versickerung uebersteigt. Dafuer braucht sie nur Gelaende,
+Ueberlaufhoehe, Klassen (Land/Elbe/sonstiges Wasser), Schummerung, Fliesszeit,
+Bodenparameter und die Gebaeude - alles zeitunabhaengig, daher einmal erzeugt
+und eingecheckt.
 
 Raster: zeilenweise von Nord nach Sued, Int16 (cm NHN, ``NODATA`` = keine
 Angabe) bzw. Uint8, little-endian, base64.
@@ -21,6 +24,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from . import config
 from .inundation import Terrain, travel_distance
 
 NODATA = -32768
@@ -49,6 +53,19 @@ def hillshade(z: np.ndarray, cell_m: float, azimuth=315.0, altitude=35.0, exag=4
     return np.clip(shade * 255.0, 0, 255).astype("u1")
 
 
+def soil_params() -> dict:
+    """Bodenspeicher fuer die Web-Karte aus ``config.SOIL_*`` (LGV-Profil 3488
+    + 5-cm-Narbe ueber Sand). Die Karte rechnet damit je Zelle, wann
+    Oberflaechenwasser steht (Philip-Versickerung, Ponding-Kriterium)."""
+    return {
+        "porosity": round(config.SOIL_POROSITY, 3),
+        "kf_m_per_h": round(config.SOIL_KF_M_PER_H, 4),
+        "suction_m": config.SOIL_SUCTION_M,
+        "max_depth_m": config.SOIL_MAX_DEPTH_M,
+        "gw_days": config.SOIL_GW_DAYS,
+    }
+
+
 def build_asset(
     terrain: Terrain,
     river: np.ndarray,
@@ -59,6 +76,7 @@ def build_asset(
     gauge_zero_m_nhn: float,
     drain_m_per_h: float = 0.0,
     flow_m_s: float | None = None,
+    soil: dict | None = None,
     margin_m: float = 300.0,
     area_bbox: tuple[float, float, float, float] | None = None,
     bldg: pd.DataFrame | None = None,
@@ -101,6 +119,7 @@ def build_asset(
         "gauge_zero_m_nhn": gauge_zero_m_nhn,
         "drain_m_per_h": drain_m_per_h,
         "flow_m_s": flow_m_s,
+        "soil": soil,
         "lag_min": _b64(lag_min) if lag_min is not None else None,
         "nodata": NODATA,
         "z_cm": _b64(_cm(z)),
