@@ -11,6 +11,7 @@ Optional wird der aktuelle Modellfehler am Messpegel Over abgezogen.
 
 import argparse
 import contextlib
+import math
 import os
 
 import pandas as pd
@@ -64,11 +65,17 @@ def main() -> None:
 
     if args.bias_correct and obs_over is not None:
         bias = model.recent_bias_cm(target, obs_over)
-        print(
-            f"Bias-Korrektur: {bias:+.1f} cm "
-            f"(Modell - Beobachtung, letzte {config.BIAS_WINDOW_H:g} h)"
-        )
-        target = target - bias
+        if math.isnan(bias):
+            print(
+                "Bias-Korrektur uebersprungen: Modell und Messung ueberlappen "
+                f"nicht ueber eine volle Tideperiode ({config.BIAS_WINDOW_H:g} h)"
+            )
+        else:
+            print(
+                f"Bias-Korrektur: {bias:+.1f} cm "
+                f"(Modell - Beobachtung, letzte {config.BIAS_WINDOW_H:g} h)"
+            )
+            target = target - bias
 
     gauge_zero = None
     with contextlib.suppress(Exception):

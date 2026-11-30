@@ -12,6 +12,7 @@ Overwerder, laedt die Messung am Pegel Over (PEGELONLINE) samt Kennwerten
 import argparse
 import contextlib
 import json
+import math
 import os
 
 import pandas as pd
@@ -87,11 +88,17 @@ def main() -> None:
     target = model.interpolate(up, down, params)
     if args.bias_correct and over is not None and len(over):
         bias = model.recent_bias_cm(target, over)
-        print(
-            f"Bias-Korrektur: {bias:+.1f} cm "
-            f"(Modell - Beobachtung, letzte {config.BIAS_WINDOW_H:g} h)"
-        )
-        target = target - bias
+        if math.isnan(bias):
+            print(
+                "Bias-Korrektur uebersprungen: Modell und Messung ueberlappen "
+                f"nicht ueber eine volle Tideperiode ({config.BIAS_WINDOW_H:g} h)"
+            )
+        else:
+            print(
+                f"Bias-Korrektur: {bias:+.1f} cm "
+                f"(Modell - Beobachtung, letzte {config.BIAS_WINDOW_H:g} h)"
+            )
+            target = target - bias
     payload = webexport.build_payload(
         target=target,
         over=over,

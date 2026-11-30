@@ -77,17 +77,24 @@ def _on_grid(
     shift_minutes > 0 verschiebt die Kurve in die Zukunft (Signal kommt am
     Zielort spaeter an als am Quellpegel). Mit ``max_gap_minutes`` bleiben
     Rasterpunkte in laengeren Messluecken NaN, statt linear ueberbrueckt zu werden.
+    Die Schwelle waechst auf das Dreifache des ueblichen Messtakts, falls dieser
+    groeber ist. NaN-Werte und doppelte Zeitstempel werden vorher verworfen.
     """
-    s = s.sort_index()
+    s = s.dropna().sort_index()
+    s = s[~s.index.duplicated(keep="last")]
+    if s.empty:
+        return s
     s.index = s.index + pd.Timedelta(minutes=shift_minutes)
     grid = pd.date_range(s.index[0].ceil(GRID), s.index[-1].floor(GRID), freq=GRID)
     union = s.index.union(grid)
     out = s.reindex(union).interpolate(method="time").reindex(grid)
-    if max_gap_minutes is not None:
-        t = s.dropna().index
+    if max_gap_minutes is not None and len(s) > 1:
+        t = s.index
+        step = t.to_series().diff().median()
+        gap = max(pd.Timedelta(minutes=max_gap_minutes), 3 * step)
         prev = t[t.searchsorted(grid, side="right") - 1]
         nxt = t[t.searchsorted(grid, side="left")]
-        out[(nxt - prev) > pd.Timedelta(minutes=max_gap_minutes)] = np.nan
+        out[(nxt - prev) > gap] = np.nan
     return out
 
 
@@ -170,11 +177,17 @@ def calibrate(
 
 
 def recent_bias_cm(
-    prediction: pd.Series, observation: pd.Series, hours: float = BIAS_WINDOW_H
+    prediction: pd.Series,
+    observation: pd.Series,
+    hours: float = BIAS_WINDOW_H,
+    min_coverage: float = 0.9,
 ) -> float:
     """Mittleres Residuum (Modell - Beobachtung) der letzten Stunden.
 
     Default ist eine volle M2-Periode, damit Flut und Ebbe gleich gewichtet sind.
+    Deckt die Ueberlappung von Modell und Messung weniger als ``min_coverage``
+    des Fensters ab (Messluecke, Vorhersage reicht nicht weit genug zurueck),
+    waere das Mittel phasenabhaengig: dann NaN, der Aufrufer korrigiert nicht.
     """
     obs_g = _on_grid(observation, max_gap_minutes=OBS_MAX_GAP_MINUTES)
     df = pd.concat(
@@ -183,7 +196,9 @@ def recent_bias_cm(
         join="inner",
     ).dropna()
     if df.empty:
-        return 0.0
+        return float("nan")
     cutoff = df.index.max() - pd.Timedelta(hours=hours)
-    df = df[df.index >= cutoff]
+    df = df[df.index > cutoff]
+    if len(df) < min_coverage * hours * 60:
+        return float("nan")
     return float((df["pred"] - df["obs"]).mean())
