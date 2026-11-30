@@ -463,6 +463,8 @@ body {
 }
 
 .bldg {
+  /* Halbtransparent: Luftbild bzw. Gelaende und Wasser darunter bleiben sichtbar. */
+  fill-opacity: 0.45;
   stroke: #1b1b1b;
   stroke-width: 0.5;
   vector-effect: non-scaling-stroke;
