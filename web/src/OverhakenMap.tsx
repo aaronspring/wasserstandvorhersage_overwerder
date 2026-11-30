@@ -4,6 +4,7 @@ import { setCursor, useCursor, type Scenario } from "./cursor";
 import { MAX_ZOOM, useZoom } from "./useZoom";
 import { fmtDateShort, fmtTime, fmtWeekday } from "./format";
 import type { Payload, Point } from "./types";
+import InfoMenu, { EXPLAINERS } from "./InfoMenu";
 
 // Karte der Kolonie Overhaken zum per Klick fixierten Zeitpunkt (sonst
 // Mauszeiger im Chart, sonst "jetzt"). Zelle nass, sobald das laufende Maximum des
@@ -777,7 +778,10 @@ export default function OverhakenMap({
     <section className="map-card">
       <div className="map-head">
         <div>
-          <h2>Overhaken zum gewählten Zeitpunkt</h2>
+          <h2>
+            Overhaken zum gewählten Zeitpunkt{" "}
+            <InfoMenu className="map-info" explainer={EXPLAINERS.ueberflutung} />
+          </h2>
           <p className="map-when">
             <span className={`map-src map-src-${source}`}>{label}</span>
             {scen ? (

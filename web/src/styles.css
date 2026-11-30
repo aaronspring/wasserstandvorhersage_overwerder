@@ -91,6 +91,29 @@ body {
   color: var(--ink);
 }
 
+/* Info-Symbol (InfoMenu.tsx): Erklaerseite je Bereich. */
+.info-toggle {
+  display: inline-flex;
+  color: var(--muted);
+  transition: color 0.12s ease;
+}
+
+.info-toggle:hover {
+  color: var(--ink);
+}
+
+/* Am Titel und an der Kartenueberschrift: auf die Textmitte setzen. */
+.title-info,
+.map-info {
+  vertical-align: -2px;
+}
+
+/* In der Vorhersage-Karte in der Button-Leiste (.chart-controls), deren Platz
+   ueber der Mondleiste ohnehin freigehalten ist. */
+.chart-info {
+  align-self: center;
+}
+
 .head h1 {
   margin: 0;
   font-size: clamp(1.25rem, 4vw, 1.6rem);

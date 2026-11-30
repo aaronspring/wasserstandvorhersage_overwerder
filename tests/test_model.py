@@ -13,6 +13,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from wasserstand_overwerder.model import (
     Params,
+    _on_grid,
     calibrate,
     interpolate,
     load_params,
@@ -76,6 +77,78 @@ def test_interpolate_matches_target():
     rmse = float(np.sqrt(((both["est"] - both["obs"]) ** 2).mean()))
     assert rmse < 5.0, rmse
     assert abs(recent_bias_cm(est, target)) < 3.0
+
+
+def test_on_grid_keeps_long_gaps_nan():
+    """Lange Messluecken bleiben NaN, kurze werden interpoliert."""
+    idx = pd.date_range("2026-06-01", periods=10, freq="10min", tz="UTC")
+    s = pd.Series(np.arange(10.0), index=idx).drop(idx[[2, 5, 6, 7]])
+    g = _on_grid(s, max_gap_minutes=30)
+    assert g.notna().loc[idx[1] : idx[3]].all()  # 20-min-Luecke: ueberbrueckt
+    inner = g.loc[idx[4] + pd.Timedelta("1min") : idx[8] - pd.Timedelta("1min")]
+    assert inner.isna().all()  # 40-min-Luecke: NaN
+    assert g.loc[idx[4]] == 4.0 and g.loc[idx[8]] == 8.0  # Messpunkte bleiben
+    assert _on_grid(s).notna().all()  # ohne max_gap wie bisher
+
+
+def test_on_grid_nan_edges_and_duplicates():
+    """Fuehrende/abschliessende NaN, nur NaN und doppelte Zeitstempel: kein Fehler."""
+    idx = pd.date_range("2026-06-01", periods=10, freq="10min", tz="UTC")
+    s = pd.Series(np.arange(10.0), index=idx)
+    for bad in (s.where(s.index != idx[-1]), s.where(s.index != idx[0])):
+        g = _on_grid(bad, max_gap_minutes=30)
+        assert g.notna().all() and len(g) == 81  # 80 min Spanne, Rand-NaN gekappt
+    assert _on_grid(s * np.nan, max_gap_minutes=30).empty
+    dup = pd.concat([s, s.iloc[[3]] + 100.0])  # Doppelter Zeitstempel (Archiv)
+    assert _on_grid(dup, max_gap_minutes=30).loc[idx[3]] == 103.0
+
+
+def test_on_grid_gap_with_shift():
+    """Wie in calibrate: Luecke bleibt NaN, auch wenn die Serie verschoben ist."""
+    idx = pd.date_range("2026-06-01", periods=10, freq="10min", tz="UTC")
+    s = pd.Series(np.arange(10.0), index=idx).drop(idx[[5, 6, 7]])
+    g = _on_grid(s, shift_minutes=-17.0, max_gap_minutes=30)
+    shift = pd.Timedelta(minutes=-17)
+    inner = g.loc[
+        idx[4] + shift + pd.Timedelta("1min") : idx[8] + shift - pd.Timedelta("1min")
+    ]
+    assert inner.isna().all() and g.loc[idx[8] + shift] == 8.0
+    assert g.loc[: idx[4] + shift].notna().all()
+
+
+def test_on_grid_coarse_sampling_not_masked():
+    """Stuendliche Werte sind kein Ausfall: Schwelle waechst mit dem Messtakt."""
+    idx = pd.date_range("2026-06-01", periods=12, freq="60min", tz="UTC")
+    g = _on_grid(pd.Series(np.arange(12.0), index=idx), max_gap_minutes=30)
+    assert g.notna().all()
+
+
+def test_calibrate_ignores_long_gap():
+    """Ein 38-h-Pegelausfall in Over darf den Fit nicht verfaelschen."""
+    up, down, target, tau_true = build_scenario()
+    gap = (target.index > target.index[0] + pd.Timedelta(days=3)) & (
+        target.index < target.index[0] + pd.Timedelta(days=3, hours=38)
+    )
+    params, metrics = calibrate(up, down, target[~gap])
+    assert abs(params.tau_minutes - tau_true) <= 5.0, params.tau_minutes
+    assert metrics["rmse_cm"] < 5.0, metrics
+
+
+def test_recent_bias_full_tide_cycle():
+    """Default-Fenster = eine M2-Periode: phasenabhaengiger Fehler mittelt sich weg."""
+    up, down, target, _ = build_scenario()
+    # Modellfehler, der nur von der Tidephase abhaengt (kein echter Versatz)
+    minutes = (target.index - target.index[0]).total_seconds() / 60.0
+    pred = target + 10.0 * np.sin(2.0 * np.pi * minutes / M2_MIN)
+    assert abs(recent_bias_cm(pred, target)) < 0.5
+
+
+def test_recent_bias_needs_full_window():
+    """Ueberlappen Modell und Messung nur 6 h, wird nicht korrigiert (NaN)."""
+    up, down, target, _ = build_scenario()
+    short = target[target.index > target.index[-1] - pd.Timedelta(hours=6)]
+    assert np.isnan(recent_bias_cm(target + 5.0, short))
+    assert abs(recent_bias_cm(target + 5.0, target) - 5.0) < 1e-6
 
 
 def test_default_params_reasonable():

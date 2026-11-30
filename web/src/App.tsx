@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import Chart, { SERIES } from "./Chart";
 import { fmtDateTime } from "./format";
 import { moonPhase } from "./moon";
+import InfoMenu, { EXPLAINERS } from "./InfoMenu";
 import OverhakenMap from "./OverhakenMap";
 import { useTheme } from "./theme";
 import type { Payload, SeriesKey } from "./types";
@@ -62,7 +63,10 @@ export default function App() {
     <div className="app">
       <header className="head">
         <div className="head-text">
-          <h1>Wasserstandsvorhersage Overwerder</h1>
+          <h1>
+            Wasserstandsvorhersage Overwerder{" "}
+            <InfoMenu className="title-info" explainer={EXPLAINERS.app} />
+          </h1>
           <p className="sub">
             Tideelbe · km 605,3 ·{" "}
             <span

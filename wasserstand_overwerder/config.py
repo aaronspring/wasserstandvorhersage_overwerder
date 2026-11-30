@@ -8,6 +8,14 @@ ELBE_KM = {
     "st_pauli": 623.1,
 }
 
+# Messluecken: Beobachtungen werden nur ueber Luecken bis zu dieser Laenge auf
+# das 1-min-Raster interpoliert. Laengere Luecken (Pegelausfall) bleiben NaN,
+# sonst fittet die Kalibrierung gegen eine erfundene Gerade.
+OBS_MAX_GAP_MINUTES = 30.0
+# Fenster der Bias-Korrektur: eine volle M2-Tideperiode (12,42 h). Ein halber
+# Zyklus (6 h) mittelt nur Flut oder nur Ebbe und verschlechtert die Vorhersage.
+BIAS_WINDOW_H = 12.42
+
 # PEGELONLINE-Stationsnamen (REST-API v2, Zeitreihe "W" in cm ueber PNP)
 PEGELONLINE_BASE = "https://www.pegelonline.wsv.de/webservices/rest-api/v2"
 PEGELONLINE_STATIONS = {

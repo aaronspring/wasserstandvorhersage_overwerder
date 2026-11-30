@@ -22,6 +22,7 @@ import {
   fmtWeekday,
 } from "./format";
 import { sameScenario, setCursor, toggleScenario, useScenario, type Scenario } from "./cursor";
+import InfoMenu, { EXPLAINERS } from "./InfoMenu";
 import { moonPhase } from "./moon";
 import type { Colors } from "./theme";
 import { useNarrow } from "./theme";
@@ -509,6 +510,7 @@ export default function Chart({
       onPointerMove={notePointer}
     >
       <div className="chart-controls">
+        <InfoMenu className="chart-info" explainer={EXPLAINERS.modell} />
         {!atFull && (
           <button
             type="button"

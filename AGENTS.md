@@ -37,6 +37,9 @@ inundation.py     CLI: Gelaende-Asset der Overhaken-Karte -> web/public/overhake
 build_history.py  CLI: voller Backfill des jaehrl. Parquet-Archivs (einmalig)
 update_history.py CLI: inkrementelles Monatsupdate (nur juengste year=YYYY -> HF)
 web/              React+Vite+TS Single-Page-App (Recharts), Deploy nach GitHub Pages
+docs/explainer/   Archify-Entwuerfe der Erklaerseiten -> web/public/explainer/*.html (Snapshot, README);
+                  verlinkt per InfoMenu (web/src/InfoMenu.tsx): Titel -> App, Vorhersage-Karte -> Modell,
+                  Overhaken-Karte -> Ueberflutung
 tests/test_model.py      Synthetik-Tests (netzwerkfrei)
 tests/test_sturmflut.py  Synthetik-Tests fuer Thw/Klassifikation/Trend (netzwerkfrei)
 tests/test_webexport.py  Struktur-Tests fuer data.json (netzwerkfrei)
@@ -123,6 +126,13 @@ cd web && npm run dev                    # Frontend lokal (data.json vorher erze
 - **Sandbox-Hinweis:** In Claude-Code-Remote-Umgebungen sind
   `gdi.bsh.de`/`pegelonline.wsv.de` u. U. per Egress-Policy blockiert —
   Netz-Codepfade dann nur per Mock/Synthetik testen (`tests/test_model.py`).
+- **Messluecken:** `model._on_grid(..., max_gap_minutes=...)` laesst Rasterpunkte in
+  Luecken > `config.OBS_MAX_GAP_MINUTES` (30 min) als NaN. `calibrate` und
+  `recent_bias_cm` nutzen das fuer Messungen, sonst fittet die Kalibrierung gegen
+  eine erfundene Gerade (Over-Ausfall 1.-3.11.2026: RMSE 25 statt 3,7 cm).
+  `interpolate` (BSH-Vorhersage) fuellt weiter durchgehend.
+- **Bias-Korrektur:** Fenster `config.BIAS_WINDOW_H` = 12,42 h (eine M2-Periode);
+  6 h mittelt nur Flut oder Ebbe und war im Rueckblick-Test schlechter als nichts.
 - **Kalibrier-Identifizierbarkeit:** Bei rein sinusförmigen Testdaten ist die
   Laufzeit `tau` nicht identifizierbar; synthetische Tiden brauchen Obertiden
   (siehe `synthetic_tide` in den Tests).

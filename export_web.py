@@ -12,6 +12,7 @@ Overwerder, laedt die Messung am Pegel Over (PEGELONLINE) samt Kennwerten
 import argparse
 import contextlib
 import json
+import math
 import os
 
 import pandas as pd
@@ -36,7 +37,7 @@ def main() -> None:
     ap.add_argument(
         "--bias-correct",
         action="store_true",
-        help="mittleres Residuum der letzten 6 h am Pegel Over abziehen",
+        help="mittleres Residuum einer Tideperiode (12,42 h) am Pegel Over abziehen",
     )
     ap.add_argument(
         "--demo",
@@ -86,9 +87,18 @@ def main() -> None:
 
     target = model.interpolate(up, down, params)
     if args.bias_correct and over is not None and len(over):
-        bias = model.recent_bias_cm(target, over, hours=6.0)
-        print(f"Bias-Korrektur: {bias:+.1f} cm (Modell - Beobachtung, letzte 6 h)")
-        target = target - bias
+        bias = model.recent_bias_cm(target, over)
+        if math.isnan(bias):
+            print(
+                "Bias-Korrektur uebersprungen: Modell und Messung ueberlappen "
+                f"nicht ueber eine volle Tideperiode ({config.BIAS_WINDOW_H:g} h)"
+            )
+        else:
+            print(
+                f"Bias-Korrektur: {bias:+.1f} cm "
+                f"(Modell - Beobachtung, letzte {config.BIAS_WINDOW_H:g} h)"
+            )
+            target = target - bias
     payload = webexport.build_payload(
         target=target,
         over=over,
