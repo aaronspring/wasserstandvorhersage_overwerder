@@ -1,9 +1,10 @@
 """Schlanker GitHub-Issues-Client (REST v3) für die Alarm-Issues.
 
-Nur die wenigen Operationen, die ``alert_issues.py`` braucht: offene Issues mit
-einem Label auflisten, Issue anlegen, kommentieren, Body/Status ändern, Label
-sicherstellen. Authentifizierung über ein Token (GitHub-Actions-``GITHUB_TOKEN``).
-Netz-Code; die Alarm-Logik selbst steht netzfrei in :mod:`alerts`.
+Nur die wenigen Operationen, die ``alert_issues.py`` braucht: Issues mit einem
+Label auflisten (offen/geschlossen), Issue anlegen, kommentieren, Titel/Body/
+Status ändern, Label sicherstellen. Authentifizierung über ein Token
+(GitHub-Actions-``GITHUB_TOKEN``). Netz-Code; die Alarm-Logik selbst steht
+netzfrei in :mod:`alerts`.
 """
 
 from __future__ import annotations
@@ -36,19 +37,23 @@ class GitHubIssues:
     def _url(self, path: str) -> str:
         return f"{self.base}/repos/{self.repo}/{path.lstrip('/')}"
 
-    def list_open_issues(self, label: str) -> list[dict]:
-        """Offene Issues (keine PRs) mit ``label`` inkl. Body und Nummer."""
+    def list_issues(
+        self, label: str, *, state: str = "open", since: str | None = None
+    ) -> list[dict]:
+        """Issues (keine PRs) mit ``label`` inkl. Body, Nummer und ``state``.
+
+        ``state``: ``"open"``, ``"closed"`` oder ``"all"``; ``since`` (ISO-8601)
+        begrenzt auf Issues, die seitdem geändert wurden.
+        """
         out: list[dict] = []
         page = 1
+        params: dict[str, str | int] = {"state": state, "labels": label}
+        if since is not None:
+            params["since"] = since
         while True:
             r = self._session.get(
                 self._url("issues"),
-                params={
-                    "state": "open",
-                    "labels": label,
-                    "per_page": 100,
-                    "page": page,
-                },
+                params={**params, "per_page": 100, "page": page},
                 timeout=HTTP_TIMEOUT,
             )
             r.raise_for_status()
@@ -95,11 +100,14 @@ class GitHubIssues:
         self,
         number: int,
         *,
+        title: str | None = None,
         body: str | None = None,
         state: str | None = None,
         state_reason: str | None = None,
     ) -> dict:
         payload: dict[str, str] = {}
+        if title is not None:
+            payload["title"] = title
         if body is not None:
             payload["body"] = body
         if state is not None:

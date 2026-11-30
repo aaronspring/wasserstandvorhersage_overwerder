@@ -54,7 +54,8 @@ jobs:
 
       # Vorhergesagtes "Wasser auf dem Gelaende" -> GitHub-Issue anlegen/aktualisieren
       # und aaronspring taggen. Idempotent (ein Issue pro Event, Abgleich ueber
-      # offene Issues), daher fuer alle Trigger sicher. Blockiert den Deploy nicht.
+      # offene und kuerzlich geschlossene Issues -> ggf. Reopen statt Duplikat),
+      # daher fuer alle Trigger sicher. Blockiert den Deploy nicht.
       - name: Ueberflutungs-Alarm (Issues)
         id: alerts
         continue-on-error: true

@@ -26,10 +26,15 @@ LABEL = "wasserstand-alert"
 #: Prefix des maschinenlesbaren Zustands-Markers im Issue-Body.
 MARKER_PREFIX = "wasserstand-alert-state:"
 #: Cluster-Abstand: Scheitel < GAP auseinander gehören zu einem Sturm/Event.
-GAP = "36h"
-#: Toleranz, mit der sich zwei Event-Zeitfenster überlappen dürfen, um als
-#: dasselbe Event (Lauf-übergreifend) zu gelten.
-OVERLAP_TOL = "6h"
+GAP = "48h"
+#: Toleranz, mit der ein Event-Zeitfenster neben dem Fenster eines bestehenden
+#: Issues (offen oder geschlossen) liegen darf, um als dasselbe Event zu gelten.
+#: Ein neues Issue gibt es also erst bei mindestens 2 Tagen Abstand; liegt der
+#: neue Scheitel näher an einem geschlossenen Issue, wird dieses wieder geöffnet.
+OVERLAP_TOL = "48h"
+#: Wie weit zurück (letzte Änderung) geschlossene Issues für den Abgleich
+#: geladen werden. Muss Vorhersagehorizont + OVERLAP_TOL abdecken.
+LOOKBACK = "14D"
 #: Hysterese-Band (cm) gegen Zappeln an einer Schwelle bei stündlichen Läufen.
 #: Eröffnet wird exakt an der Marke; geschlossen/herabgestuft erst, wenn der
 #: Scheitel die Schwelle um HYSTERESE_CM klar unterschreitet, höhergestuft erst,
@@ -55,20 +60,26 @@ class Event:
 
 @dataclass(frozen=True)
 class OpenIssue:
-    """Aus einem offenen Alarm-Issue geparster Zustand (aus dem Body-Marker)."""
+    """Aus einem Alarm-Issue geparster Zustand (aus dem Body-Marker).
+
+    ``is_open`` ist ``False`` für geschlossene Issues; sie werden nur zum
+    Wiedereröffnen abgeglichen, nie entwarnt/geschlossen.
+    """
 
     number: int
     start: pd.Timestamp
     end: pd.Timestamp
     peak_time: pd.Timestamp
     stufe: str
+    is_open: bool = True
 
 
 @dataclass(frozen=True)
 class PlannedAction:
     """Eine geplante Issue-Aktion.
 
-    ``kind``: ``"create"`` (neues Issue), ``"change"`` (Stufe hat sich geändert,
+    ``kind``: ``"create"`` (neues Issue), ``"reopen"`` (geschlossenes Issue
+    desselben Events wird wieder geöffnet), ``"change"`` (Stufe hat sich geändert,
     Kommentar + Marker-Update), ``"touch"`` (unverändert, nur Marker/Fenster
     aktualisieren), ``"retract"`` (Event nicht mehr auf Gelände vorhergesagt ->
     Entwarnung + schließen), ``"passed"`` (Scheitel liegt in der Vergangenheit,
@@ -188,8 +199,10 @@ def render_marker(event: Event) -> str:
     return f"<!-- {MARKER_PREFIX}{json.dumps(payload, ensure_ascii=False)} -->"
 
 
-def parse_open_issue(number: int, body: str | None) -> OpenIssue | None:
-    """Zustand aus dem Body-Marker eines offenen Issues lesen (oder ``None``)."""
+def parse_open_issue(
+    number: int, body: str | None, *, is_open: bool = True
+) -> OpenIssue | None:
+    """Zustand aus dem Body-Marker eines Issues lesen (oder ``None``)."""
     if not body or MARKER_PREFIX not in body:
         return None
     start = body.index(MARKER_PREFIX) + len(MARKER_PREFIX)
@@ -204,6 +217,7 @@ def parse_open_issue(number: int, body: str | None) -> OpenIssue | None:
             end=pd.Timestamp(data["end"]),
             peak_time=pd.Timestamp(data["peak_time"]),
             stufe=str(data["stufe"]),
+            is_open=is_open,
         )
     except (KeyError, ValueError, json.JSONDecodeError):
         return None
@@ -252,32 +266,49 @@ def plan(
 ) -> list[PlannedAction]:
     """Aktionen ableiten: neue Issues, Stufen-Kommentare, Entwarnungen.
 
-    Jedes Event wird über Zeitfenster-Überlappung höchstens einem offenen Issue
-    zugeordnet (ein Issue pro Sturm). Eröffnet wird nur an der echten Gelände-
-    Marke (Events im Halte-Band ohne Treffer werden ignoriert); die Stufe eines
-    laufenden Events folgt der Hysterese (:func:`sticky_stufe`), sodass eine um
-    eine Grenze pendelnde Vorhersage keine wechselnden Kommentare erzeugt. Offene
-    Issues ohne aktuelles (Halte-)Event werden entwarnt (künftig, aber klar unter
-    der Marke) bzw. als vorbei geschlossen (Scheitel bereits vergangen).
+    Jedes Event wird über Zeitfenster-Nähe (``overlap_tol``) höchstens einem
+    Issue zugeordnet (ein Issue pro Sturm), bevorzugt einem offenen, sonst dem
+    jüngsten geschlossenen; ein geschlossenes wird wieder geöffnet. Eröffnet
+    (neu oder wieder) wird nur an der echten Gelände-Marke (Events im Halte-Band
+    ohne Treffer werden ignoriert); die Stufe eines laufenden Events folgt der
+    Hysterese (:func:`sticky_stufe`), sodass eine um eine Grenze pendelnde
+    Vorhersage keine wechselnden Kommentare erzeugt. Offene Issues ohne aktuelles
+    (Halte-)Event werden entwarnt (künftig, aber klar unter der Marke) bzw. als
+    vorbei geschlossen (Scheitel bereits vergangen); geschlossene bleiben zu.
     """
     tol = pd.Timedelta(overlap_tol)
     actions: list[PlannedAction] = []
     used: set[int] = set()
+    # Offene zuerst, dann geschlossene vom jüngsten zum ältesten.
+    candidates = sorted(issues, key=lambda i: (not i.is_open, -i.number))
 
     for event in events:
         match = next(
             (
                 iss
-                for iss in issues
+                for iss in candidates
                 if iss.number not in used and _overlaps(event, iss, tol)
             ),
             None,
         )
-        if match is None:
-            # Neues Issue nur, wenn der Scheitel die echte Gelände-Marke erreicht;
-            # Scheitel bloß im Halte-Band (stufe None) eröffnen nichts.
-            if event.stufe is not None:
+        if match is None or not match.is_open:
+            # Neu/Wiedereröffnen nur, wenn der Scheitel die echte Gelände-Marke
+            # erreicht; Scheitel bloß im Halte-Band (stufe None) tun nichts.
+            if event.stufe is None:
+                continue
+            if match is None:
                 actions.append(PlannedAction("create", event=event, tag=True))
+            else:
+                used.add(match.number)
+                actions.append(
+                    PlannedAction(
+                        "reopen",
+                        number=match.number,
+                        event=event,
+                        prev_stufe=match.stufe,
+                        tag=True,
+                    )
+                )
             continue
         used.add(match.number)
         stufe = sticky_stufe(match.stufe, event.peak_cm, thresholds, hysterese_cm)
@@ -303,7 +334,7 @@ def plan(
             )
 
     for iss in issues:
-        if iss.number in used:
+        if iss.number in used or not iss.is_open:
             continue
         if iss.peak_time >= now:
             # Vorhersage nimmt das Event von der Gelände-Marke zurück -> Entwarnung.
@@ -345,9 +376,17 @@ def issue_title(event: Event) -> str:
 
 
 def issue_body(
-    event: Event, mention: str, *, gauge_zero_m_nhn: float | None = None
+    event: Event,
+    mention: str,
+    *,
+    gauge_zero_m_nhn: float | None = None,
+    stand: pd.Timestamp | None = None,
 ) -> str:
-    """Issue-Body mit Erwähnung, Kennzahlen und maschinenlesbarem Marker."""
+    """Issue-Body mit Erwähnung, Kennzahlen und maschinenlesbarem Marker.
+
+    Scheitel-Zeit und -Höhe sind die des jüngsten Vorhersage-Laufs; ``stand``
+    (``generated_at`` aus data.json) zeigt, wann dieser Lauf deployt wurde.
+    """
     lines = [
         f"@{mention} — für **Overwerder** ist **Wasser auf dem Gelände** vorhergesagt.",
         "",
@@ -355,9 +394,14 @@ def issue_body(
         f"- **Scheitel:** {fmt_local(event.peak_time)} (gesetzliche Zeit)",
         f"- **Höhe:** {_height_line(event, gauge_zero_m_nhn)}",
         f"- **Event-Fenster:** {fmt_local(event.start)} – {fmt_local(event.end)}",
+    ]
+    if stand is not None:
+        lines.append(f"- **Stand (Vorhersage-Lauf):** {fmt_local(stand)}")
+    lines += [
         "",
-        "Ein Issue pro vorhergesagtem Event. Bei jeder Stufen-Änderung oder der "
-        "Entwarnung folgt ein Kommentar.",
+        "Ein Issue pro Sturmflut-Event (neues Issue erst ab 2 Tagen Abstand). "
+        "Scheitel und Stand werden bei jedem Lauf aktualisiert; bei "
+        "Stufen-Änderung, Entwarnung oder Wiedereröffnung folgt ein Kommentar.",
         "",
         render_marker(event),
     ]
@@ -380,6 +424,21 @@ def change_comment(
             f"@{mention} — **{verb}:** {prev} → **{event.stufe}**.",
             "",
             f"- **Neuer Scheitel:** {fmt_local(event.peak_time)} "
+            f"({_height_line(event, gauge_zero_m_nhn)})",
+        ]
+    )
+
+
+def reopen_comment(
+    event: Event, mention: str, *, gauge_zero_m_nhn: float | None = None
+) -> str:
+    """Kommentar beim Wiedereröffnen (Event erneut auf Gelände vorhergesagt)."""
+    return "\n".join(
+        [
+            f"@{mention} — **Erneut vorhergesagt:** **{event.stufe}**. "
+            "Issue wird wieder geöffnet.",
+            "",
+            f"- **Scheitel:** {fmt_local(event.peak_time)} "
             f"({_height_line(event, gauge_zero_m_nhn)})",
         ]
     )

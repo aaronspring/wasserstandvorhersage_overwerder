@@ -59,12 +59,17 @@ kein Netz).
 **Überflutungs-Alarm (Issues):** Derselbe Workflow ruft nach `export_web.py`
 `alert_issues.py` auf. Zeigt die Overwerder-Vorhersage **Wasser auf dem Gelände**
 (Scheitel ≥ `WASSER_AUF_GELAENDE_OVER_CM`), wird **ein** GitHub-Issue pro Event
-(Sturm-Cluster, 36 h) angelegt und `@aaronspring` getaggt. Bei jeder Stufen-
+(Sturm-Cluster, 48 h) angelegt und `@aaronspring` getaggt. Bei jeder Stufen-
 Änderung (Sturmflut/schwere/sehr schwere, hoch **oder** runter) folgt ein
 Kommentar mit erneutem Tag; ist das Event nicht mehr auf dem Gelände (Entwarnung)
-oder der Scheitel vorbei, wird kommentiert und das Issue geschlossen. Der Abgleich
-ist zustandslos: offene Issues mit Label `wasserstand-alert` tragen den Event-
-Zustand als Marker im Body, `alerts.plan` matcht per Zeitfenster-Überlappung. Der
+oder der Scheitel vorbei, wird kommentiert und das Issue geschlossen. Jeder Lauf
+aktualisiert Titel/Body still mit aktuellem Scheitel (Zeit, Höhe) und Stand
+(`generated_at`). Der Abgleich ist zustandslos: Issues mit Label
+`wasserstand-alert` (offen **und** in den letzten `alerts.LOOKBACK` geändert
+geschlossen) tragen den Event-Zustand als Marker im Body; `alerts.plan` matcht
+per Zeitfenster-Nähe (`OVERLAP_TOL` = 48 h), offene zuerst. Trifft ein Event nur
+ein geschlossenes Issue, wird dieses **wieder geöffnet** (Kommentar + Tag) statt
+ein neues anzulegen -- ein neues Issue gibt es erst ab 2 Tagen Abstand. Der
 Schritt braucht `issues: write` + `GITHUB_TOKEN` und blockiert den Deploy nicht
 (`continue-on-error`). Logik netzfrei/testbar in `alerts.py` (`tests/test_alerts.py`).
 

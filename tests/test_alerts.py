@@ -185,6 +185,78 @@ def test_plan_keeps_issue_open_when_peak_dips_into_band():
     assert action.event.stufe == "Wasser auf Gelände"
 
 
+def _closed(number, ev, stufe="Wasser auf Gelände"):
+    return alerts.OpenIssue(
+        number=number,
+        start=ev.start,
+        end=ev.end,
+        peak_time=ev.peak_time,
+        stufe=stufe,
+        is_open=False,
+    )
+
+
+def test_plan_reopens_closed_issue_after_retract():
+    # Wie #37/#38: Issue wurde entwarnt (geschlossen), naechster Lauf sagt fuer
+    # denselben Sturm wieder Gelaende vorher -> wieder oeffnen, kein neues Issue.
+    ev = _event(peak_h=20)
+    iss = _closed(37, _event(peak_h=8), stufe="Sturmflut")
+    (action,) = alerts.plan([ev], [iss], NOW, THRESHOLDS)
+    assert action.kind == "reopen"
+    assert action.number == 37
+    assert action.tag is True
+    assert action.event.stufe == "Wasser auf Gelände"  # frisch klassifiziert
+
+
+def test_plan_reopens_within_two_days_but_creates_beyond():
+    old = _closed(10, _event(peak_h=0))
+    near = _event(peak_h=47)  # Fenster-Start 46 h nach Ende des alten
+    far = _event(peak_h=52)  # 50 h Abstand -> eigener Sturm
+    (a,) = alerts.plan([near], [old], NOW, THRESHOLDS)
+    assert (a.kind, a.number) == ("reopen", 10)
+    (b,) = alerts.plan([far], [old], NOW, THRESHOLDS)
+    assert b.kind == "create"
+
+
+def test_plan_prefers_open_then_newest_closed():
+    ev = _event()
+    closed_old, closed_new = _closed(39, ev), _closed(40, ev)
+    (a,) = alerts.plan([ev], [closed_old, closed_new], NOW, THRESHOLDS)
+    assert (a.kind, a.number) == ("reopen", 40)
+    open_iss = alerts.OpenIssue(
+        number=12, start=ev.start, end=ev.end, peak_time=ev.peak_time, stufe=ev.stufe
+    )
+    (b,) = alerts.plan([ev], [closed_new, open_iss], NOW, THRESHOLDS)
+    assert (b.kind, b.number) == ("touch", 12)
+
+
+def test_plan_deadband_does_not_reopen():
+    ev = _event(stufe=None, peak_cm=830.0)
+    assert alerts.plan([ev], [_closed(3, ev)], NOW, THRESHOLDS) == []
+
+
+def test_plan_leaves_unmatched_closed_issues_alone():
+    peak = NOW + pd.Timedelta(hours=20)
+    iss = _closed(
+        8,
+        alerts.Event(
+            start=peak, end=peak, peak_time=peak, peak_cm=850.0, stufe="Sturmflut"
+        ),
+    )
+    assert alerts.plan([], [iss], NOW, THRESHOLDS) == []
+
+
+def test_body_shows_peak_and_stand():
+    ev = _event(stufe="Sturmflut", peak_cm=901.0)
+    stand = pd.Timestamp("2026-01-09 23:05", tz="UTC")
+    body = alerts.issue_body(ev, "aaronspring", stand=stand)
+    assert "**Scheitel:** 10.01.2026 15:00" in body
+    assert "901 cm" in body
+    assert "**Stand (Vorhersage-Lauf):** 10.01.2026 00:05" in body
+    parsed = alerts.parse_open_issue(1, body, is_open=False)
+    assert parsed is not None and parsed.is_open is False
+
+
 def test_sticky_stufe_hysteresis():
     # Innerhalb des Bandes um eine Grenze bleibt die Stufe haengen ...
     assert alerts.sticky_stufe("Sturmflut", 981.0, THRESHOLDS) == "Sturmflut"
