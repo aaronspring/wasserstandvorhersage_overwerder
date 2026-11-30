@@ -3,9 +3,12 @@
 
 Liest die vom Web-Export erzeugte ``data.json`` (Overwerder-Vorhersage, cm über
 PNP), erkennt vorhergesagte Events "Wasser auf dem Gelände" (Sturm-Cluster) und
-gleicht sie mit den offenen Alarm-Issues ab:
+gleicht sie mit den Alarm-Issues (offen und kürzlich geschlossen) ab:
 
-* neues Event  -> Issue anlegen und ``@aaronspring`` erwähnen (ein Issue pro Event),
+* neues Event  -> Issue anlegen und ``@aaronspring`` erwähnen (ein Issue pro Event,
+  neues Issue erst ab 2 Tagen Abstand zu einem bestehenden),
+* Event nahe einem geschlossenen Issue -> wieder öffnen + Kommentar mit Erwähnung,
+* jeder Lauf   -> Titel/Body mit aktuellem Scheitel und Stand (``generated_at``),
 * Stufen-Änderung (Sturmflut/schwere/...) -> Kommentar mit erneuter Erwähnung,
 * nicht mehr auf Gelände / Scheitel vorbei -> Kommentar + Issue schließen.
 
@@ -57,6 +60,7 @@ def main() -> None:
     thresholds = alerts.thresholds_from_payload(data)
     target = alerts.series_from_payload(data)
     gauge_zero = data.get("gauge_zero_m_nhn")
+    stand = pd.Timestamp(data.get("generated_at", data["now"]))
 
     events = alerts.detect_events(target, now, thresholds)
     print(f"Erkannte Events (auf Gelände, künftig): {len(events)}")
@@ -71,12 +75,20 @@ def main() -> None:
         if not token:
             raise SystemExit("GITHUB_TOKEN fehlt (oder --dry-run nutzen).")
         gh = GitHubIssues(args.repo, token)
-        raw = gh.list_open_issues(args.label)
+        # Offene immer komplett (auch lange unberuehrte), geschlossene nur die
+        # zuletzt geaenderten (``since`` filtert auf updated_at).
+        since = (now - pd.Timedelta(alerts.LOOKBACK)).isoformat()
+        raw = gh.list_issues(args.label, state="open") + gh.list_issues(
+            args.label, state="closed", since=since
+        )
         for issue in raw:
-            parsed = alerts.parse_open_issue(issue["number"], issue.get("body"))
+            parsed = alerts.parse_open_issue(
+                issue["number"], issue.get("body"), is_open=issue["state"] == "open"
+            )
             if parsed is not None:
                 open_issues.append(parsed)
-    print(f"Offene Alarm-Issues: {len(open_issues)}")
+    n_open = sum(i.is_open for i in open_issues)
+    print(f"Alarm-Issues: {n_open} offen, {len(open_issues) - n_open} geschlossen")
 
     actions = alerts.plan(events, open_issues, now, thresholds)
     if not actions:
@@ -84,7 +96,7 @@ def main() -> None:
         return
 
     for action in actions:
-        _execute(action, gh, args, gauge_zero)
+        _execute(action, gh, args, gauge_zero, stand)
 
 
 def _execute(
@@ -92,14 +104,18 @@ def _execute(
     gh: GitHubIssues | None,
     args: argparse.Namespace,
     gauge_zero: float | None,
+    stand: pd.Timestamp,
 ) -> None:
     dry = gh is None
     prefix = "[dry-run] " if dry else ""
+    ev = action.event
+    if ev is not None:
+        title = alerts.issue_title(ev)
+        body = alerts.issue_body(
+            ev, args.mention, gauge_zero_m_nhn=gauge_zero, stand=stand
+        )
 
     if action.kind == "create":
-        ev = action.event
-        title = alerts.issue_title(ev)
-        body = alerts.issue_body(ev, args.mention, gauge_zero_m_nhn=gauge_zero)
         print(f"{prefix}CREATE  {title}")
         if not dry:
             gh.ensure_label(
@@ -108,23 +124,26 @@ def _execute(
             issue = gh.create_issue(title, body, [args.label])
             print(f"          -> #{issue['number']}")
 
+    elif action.kind == "reopen":
+        comment = alerts.reopen_comment(ev, args.mention, gauge_zero_m_nhn=gauge_zero)
+        print(f"{prefix}REOPEN  #{action.number}  {title}")
+        if not dry:
+            gh.update_issue(action.number, title=title, body=body, state="open")
+            gh.comment(action.number, comment)
+
     elif action.kind == "change":
-        ev = action.event
         comment = alerts.change_comment(
             ev, action.prev_stufe, args.mention, gauge_zero_m_nhn=gauge_zero
         )
-        body = alerts.issue_body(ev, args.mention, gauge_zero_m_nhn=gauge_zero)
         print(f"{prefix}CHANGE  #{action.number}  {action.prev_stufe} -> {ev.stufe}")
         if not dry:
-            gh.update_issue(action.number, body=body)
+            gh.update_issue(action.number, title=title, body=body)
             gh.comment(action.number, comment)
 
     elif action.kind == "touch":
-        ev = action.event
-        body = alerts.issue_body(ev, args.mention, gauge_zero_m_nhn=gauge_zero)
-        print(f"{prefix}TOUCH   #{action.number}  (Fenster/Marker aktualisieren)")
+        print(f"{prefix}TOUCH   #{action.number}  (Scheitel/Stand aktualisieren)")
         if not dry:
-            gh.update_issue(action.number, body=body)
+            gh.update_issue(action.number, title=title, body=body)
 
     elif action.kind == "retract":
         print(f"{prefix}RETRACT #{action.number}  (Entwarnung + schließen)")
