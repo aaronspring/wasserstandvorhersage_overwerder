@@ -13,6 +13,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from wasserstand_overwerder.model import (
     Params,
+    _on_grid,
     calibrate,
     interpolate,
     load_params,
@@ -76,6 +77,38 @@ def test_interpolate_matches_target():
     rmse = float(np.sqrt(((both["est"] - both["obs"]) ** 2).mean()))
     assert rmse < 5.0, rmse
     assert abs(recent_bias_cm(est, target)) < 3.0
+
+
+def test_on_grid_keeps_long_gaps_nan():
+    """Lange Messluecken bleiben NaN, kurze werden interpoliert."""
+    idx = pd.date_range("2026-06-01", periods=10, freq="10min", tz="UTC")
+    s = pd.Series(np.arange(10.0), index=idx).drop(idx[[2, 5, 6, 7]])
+    g = _on_grid(s, max_gap_minutes=30)
+    assert g.notna().loc[idx[1] : idx[3]].all()  # 20-min-Luecke: ueberbrueckt
+    inner = g.loc[idx[4] + pd.Timedelta("1min") : idx[8] - pd.Timedelta("1min")]
+    assert inner.isna().all()  # 40-min-Luecke: NaN
+    assert g.loc[idx[4]] == 4.0 and g.loc[idx[8]] == 8.0  # Messpunkte bleiben
+    assert _on_grid(s).notna().all()  # ohne max_gap wie bisher
+
+
+def test_calibrate_ignores_long_gap():
+    """Ein 38-h-Pegelausfall in Over darf den Fit nicht verfaelschen."""
+    up, down, target, tau_true = build_scenario()
+    gap = (target.index > target.index[0] + pd.Timedelta(days=3)) & (
+        target.index < target.index[0] + pd.Timedelta(days=3, hours=38)
+    )
+    params, metrics = calibrate(up, down, target[~gap])
+    assert abs(params.tau_minutes - tau_true) <= 5.0, params.tau_minutes
+    assert metrics["rmse_cm"] < 5.0, metrics
+
+
+def test_recent_bias_full_tide_cycle():
+    """Default-Fenster = eine M2-Periode: phasenabhaengiger Fehler mittelt sich weg."""
+    up, down, target, _ = build_scenario()
+    # Modellfehler, der nur von der Tidephase abhaengt (kein echter Versatz)
+    minutes = (target.index - target.index[0]).total_seconds() / 60.0
+    pred = target + 10.0 * np.sin(2.0 * np.pi * minutes / M2_MIN)
+    assert abs(recent_bias_cm(pred, target)) < 0.5
 
 
 def test_default_params_reasonable():

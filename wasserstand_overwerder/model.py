@@ -18,7 +18,7 @@ from dataclasses import asdict, dataclass
 import numpy as np
 import pandas as pd
 
-from .config import ELBE_KM
+from .config import BIAS_WINDOW_H, ELBE_KM, OBS_MAX_GAP_MINUTES
 
 GRID = "1min"
 
@@ -69,17 +69,26 @@ def load_params(path: str | None = None) -> Params:
     return Params.load(path) if path else Params()
 
 
-def _on_grid(s: pd.Series, shift_minutes: float = 0.0) -> pd.Series:
+def _on_grid(
+    s: pd.Series, shift_minutes: float = 0.0, max_gap_minutes: float | None = None
+) -> pd.Series:
     """Serie zeitverschieben und auf ein 1-Minuten-Raster interpolieren.
 
     shift_minutes > 0 verschiebt die Kurve in die Zukunft (Signal kommt am
-    Zielort spaeter an als am Quellpegel).
+    Zielort spaeter an als am Quellpegel). Mit ``max_gap_minutes`` bleiben
+    Rasterpunkte in laengeren Messluecken NaN, statt linear ueberbrueckt zu werden.
     """
     s = s.sort_index()
     s.index = s.index + pd.Timedelta(minutes=shift_minutes)
     grid = pd.date_range(s.index[0].ceil(GRID), s.index[-1].floor(GRID), freq=GRID)
     union = s.index.union(grid)
-    return s.reindex(union).interpolate(method="time").reindex(grid)
+    out = s.reindex(union).interpolate(method="time").reindex(grid)
+    if max_gap_minutes is not None:
+        t = s.dropna().index
+        prev = t[t.searchsorted(grid, side="right") - 1]
+        nxt = t[t.searchsorted(grid, side="left")]
+        out[(nxt - prev) > pd.Timedelta(minutes=max_gap_minutes)] = np.nan
+    return out
 
 
 def interpolate(up: pd.Series, down: pd.Series, params: Params) -> pd.Series:
@@ -105,13 +114,15 @@ def calibrate(
 ) -> tuple[Params, dict]:
     """Fit (tau, a_up, a_down, c) per Gittersuche + linearer Regression.
 
-    target: Beobachtungen am Pegel Over (cm ueber PNP).
+    target: Beobachtungen am Pegel Over (cm ueber PNP). Alle drei Serien sind
+    Messungen; Luecken > OBS_MAX_GAP_MINUTES gehen nicht in den Fit ein.
     Rueckgabe: (Params, Metriken des besten Fits).
     """
     base = base or Params()
     if tau_grid is None:
         tau_grid = np.arange(0.0, 181.0, 5.0)
-    target_g = _on_grid(target)
+    gap = OBS_MAX_GAP_MINUTES
+    target_g = _on_grid(target, max_gap_minutes=gap)
     best: tuple[float, Params, dict] | None = None
     for tau in tau_grid:
         p = Params(
@@ -124,8 +135,8 @@ def calibrate(
             }
         )
         f = p.frac
-        up_g = _on_grid(up, shift_minutes=-tau * f)
-        down_g = _on_grid(down, shift_minutes=+tau * (1.0 - f))
+        up_g = _on_grid(up, shift_minutes=-tau * f, max_gap_minutes=gap)
+        down_g = _on_grid(down, shift_minutes=+tau * (1.0 - f), max_gap_minutes=gap)
         df = pd.concat(
             {"up": up_g, "down": down_g, "obs": target_g}, axis=1, join="inner"
         ).dropna()
@@ -159,11 +170,15 @@ def calibrate(
 
 
 def recent_bias_cm(
-    prediction: pd.Series, observation: pd.Series, hours: float = 6.0
+    prediction: pd.Series, observation: pd.Series, hours: float = BIAS_WINDOW_H
 ) -> float:
-    """Mittleres Residuum (Modell - Beobachtung) der letzten Stunden."""
+    """Mittleres Residuum (Modell - Beobachtung) der letzten Stunden.
+
+    Default ist eine volle M2-Periode, damit Flut und Ebbe gleich gewichtet sind.
+    """
+    obs_g = _on_grid(observation, max_gap_minutes=OBS_MAX_GAP_MINUTES)
     df = pd.concat(
-        {"pred": _on_grid(prediction), "obs": _on_grid(observation)},
+        {"pred": _on_grid(prediction), "obs": obs_g},
         axis=1,
         join="inner",
     ).dropna()
