@@ -91,30 +91,29 @@ body {
   color: var(--ink);
 }
 
-.explainer-menu {
+/* Info-Symbol (InfoMenu.tsx): Erklaerseiten je Karte. */
+.info-menu {
   position: relative;
-  flex: none;
 }
 
-.explainer-toggle {
+.info-toggle {
   display: inline-flex;
-  margin-top: 2px;
-  color: var(--secondary);
+  color: var(--muted);
   cursor: pointer;
   list-style: none;
   transition: color 0.12s ease;
 }
 
-.explainer-toggle::-webkit-details-marker {
+.info-toggle::-webkit-details-marker {
   display: none;
 }
 
-.explainer-toggle:hover,
-.explainer-menu[open] .explainer-toggle {
+.info-toggle:hover,
+.info-menu[open] .info-toggle {
   color: var(--ink);
 }
 
-.explainer-popover {
+.info-popover {
   position: absolute;
   left: 0;
   top: calc(100% + 6px);
@@ -129,16 +128,34 @@ body {
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
 }
 
-.explainer-popover a {
+.info-popover a {
   padding: 8px 10px;
   border-radius: 6px;
   font-size: 0.85rem;
+  font-weight: 400;
   color: var(--ink);
   text-decoration: none;
 }
 
-.explainer-popover a:hover {
+.info-popover a:hover {
   background: var(--border);
+}
+
+/* In der Vorhersage-Karte oben links, ueber der Mondleiste (rechts sitzen die
+   Zoom-Buttons). */
+.chart-card {
+  position: relative;
+}
+
+.chart-info {
+  position: absolute;
+  top: 12px;
+  left: 14px;
+  z-index: 3;
+}
+
+.map-info {
+  vertical-align: -3px;
 }
 
 .head h1 {

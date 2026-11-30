@@ -1,15 +1,19 @@
 # Erklärseiten (Archify)
 
-Die Web-App verlinkt über das ⓘ-Symbol oben rechts zwei statische Erklärseiten:
+Die Web-App verlinkt drei statische Erklärseiten über ⓘ-Symbole (`web/src/InfoMenu.tsx`): oben links in der Vorhersage-Karte ein Menü mit App und Modell, neben dem Titel der Overhaken-Karte die Überflutungsseite.
 
 | Seite | Entwurf | Ausgabe |
 | --- | --- | --- |
 | So funktioniert die App | `app.archify.md` | `web/public/explainer/app.html` |
 | Das Vorhersagemodell | `modell.archify.md` (+ `sample_day.csv`, `tau_sweep.csv`) | `web/public/explainer/modell.html` |
+| So rechnet die Überflutungskarte | `ueberflutung.archify.md` (+ `ueberflutung_nass.csv`, `karte-sturmflut.jpg`) | `web/public/explainer/ueberflutung.html` |
 
 Die Seiten sind ein **Snapshot vom 30.11.2026**: Die Zahlen der Modellseite
-(Kalibrierung, Fehler, Rückblick-Test) stammen aus 30 Tagen PEGELONLINE-Messung
-und werden nicht automatisch aktualisiert. Quellenverweise sind auf einen
+(Kalibrierung, Fehler, Rückblick-Test) stammen aus 30 Tagen PEGELONLINE-Messung,
+die der Überflutungsseite (nasse Fläche und Hütten je Wasserstand) aus
+`web/public/overhaken.json`. Nach `inundation.py` die Tabelle neu auswerten.
+Nichts davon wird automatisch aktualisiert; das Kartenbild zeigt eine
+Demo-Sturmflut (`export_web.py --demo --demo-surge-cm 220`). Quellenverweise sind auf einen
 Commit gepinnt und zeigen dessen Codezeilen.
 
 Erzeugt mit [Archify](https://github.com/tt-a1i/archify) (Apache-2.0), einem
