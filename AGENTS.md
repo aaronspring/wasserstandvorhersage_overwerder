@@ -64,10 +64,11 @@ kein Netz).
 Kommentar mit erneutem Tag; ist das Event nicht mehr auf dem Gelände (Entwarnung)
 oder der Scheitel vorbei, wird kommentiert und das Issue geschlossen. Jeder Lauf
 aktualisiert Titel/Body still mit aktuellem Scheitel (Zeit, Höhe) und Stand
-(`generated_at`). Der Abgleich ist zustandslos: Issues mit Label
-`wasserstand-alert` (offen **und** in den letzten `alerts.LOOKBACK` geändert
-geschlossen) tragen den Event-Zustand als Marker im Body; `alerts.plan` matcht
-per Zeitfenster-Nähe (`OVERLAP_TOL` = 48 h), offene zuerst. Trifft ein Event nur
+(Deploy-Zeit, `generated_at`). Der Abgleich ist zustandslos: Issues mit Label
+`wasserstand-alert` (alle offenen **und** die in den letzten `alerts.LOOKBACK`
+geänderten geschlossenen) tragen den Event-Zustand als Marker im Body; `alerts.plan` matcht
+per Zeitfenster-Nähe (`OVERLAP_TOL` = 48 h), offene zuerst, sonst das zeitlich
+nächste geschlossene. Trifft ein Event nur
 ein geschlossenes Issue, wird dieses **wieder geöffnet** (Kommentar + Tag) statt
 ein neues anzulegen -- ein neues Issue gibt es erst ab 2 Tagen Abstand. Der
 Schritt braucht `issues: write` + `GITHUB_TOKEN` und blockiert den Deploy nicht

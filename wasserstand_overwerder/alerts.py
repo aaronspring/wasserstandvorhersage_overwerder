@@ -3,7 +3,7 @@ und mit offenen GitHub-Issues abgleichen (netzfrei, testbar).
 
 Diese Datei enthält keine Netz-Aufrufe. Sie erkennt in der interpolierten
 Overwerder-Vorhersage (cm über PNP) die vorhergesagten Tidehochwasser über der
-Marke "Wasser auf Gelände", fasst sie zu Stürmen zusammen (36-h-Cluster) und
+Marke "Wasser auf Gelände", fasst sie zu Stürmen zusammen (48-h-Cluster) und
 plant daraus die nötigen Issue-Aktionen. Der eigentliche GitHub-Verkehr steckt
 in :mod:`wasserstand_overwerder.ghissues`, die Orchestrierung in
 ``alert_issues.py``.
@@ -279,18 +279,23 @@ def plan(
     tol = pd.Timedelta(overlap_tol)
     actions: list[PlannedAction] = []
     used: set[int] = set()
-    # Offene zuerst, dann geschlossene vom jüngsten zum ältesten.
-    candidates = sorted(issues, key=lambda i: (not i.is_open, -i.number))
 
     for event in events:
-        match = next(
+        # Offene zuerst, dann das zeitlich nächste geschlossene (bei Gleichstand
+        # das jüngste), damit nicht das Issue eines Nachbar-Sturms aufgeht.
+        candidates = sorted(
             (
                 iss
-                for iss in candidates
+                for iss in issues
                 if iss.number not in used and _overlaps(event, iss, tol)
             ),
-            None,
+            key=lambda i: (
+                not i.is_open,
+                abs(i.peak_time - event.peak_time),
+                -i.number,
+            ),
         )
+        match = candidates[0] if candidates else None
         if match is None or not match.is_open:
             # Neu/Wiedereröffnen nur, wenn der Scheitel die echte Gelände-Marke
             # erreicht; Scheitel bloß im Halte-Band (stufe None) tun nichts.
@@ -384,8 +389,8 @@ def issue_body(
 ) -> str:
     """Issue-Body mit Erwähnung, Kennzahlen und maschinenlesbarem Marker.
 
-    Scheitel-Zeit und -Höhe sind die des jüngsten Vorhersage-Laufs; ``stand``
-    (``generated_at`` aus data.json) zeigt, wann dieser Lauf deployt wurde.
+    Scheitel-Zeit und -Höhe sind die des jüngsten Exports; ``stand``
+    (``generated_at`` aus data.json) zeigt, wann dieser Export/Deploy lief.
     """
     lines = [
         f"@{mention} — für **Overwerder** ist **Wasser auf dem Gelände** vorhergesagt.",
@@ -396,7 +401,7 @@ def issue_body(
         f"- **Event-Fenster:** {fmt_local(event.start)} – {fmt_local(event.end)}",
     ]
     if stand is not None:
-        lines.append(f"- **Stand (Vorhersage-Lauf):** {fmt_local(stand)}")
+        lines.append(f"- **Stand (Deploy):** {fmt_local(stand)}")
     lines += [
         "",
         "Ein Issue pro Sturmflut-Event (neues Issue erst ab 2 Tagen Abstand). "

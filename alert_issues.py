@@ -75,8 +75,12 @@ def main() -> None:
         if not token:
             raise SystemExit("GITHUB_TOKEN fehlt (oder --dry-run nutzen).")
         gh = GitHubIssues(args.repo, token)
+        # Offene immer komplett (auch lange unberuehrte), geschlossene nur die
+        # zuletzt geaenderten (``since`` filtert auf updated_at).
         since = (now - pd.Timedelta(alerts.LOOKBACK)).isoformat()
-        raw = gh.list_issues(args.label, state="all", since=since)
+        raw = gh.list_issues(args.label, state="open") + gh.list_issues(
+            args.label, state="closed", since=since
+        )
         for issue in raw:
             parsed = alerts.parse_open_issue(
                 issue["number"], issue.get("body"), is_open=issue["state"] == "open"

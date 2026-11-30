@@ -230,6 +230,16 @@ def test_plan_prefers_open_then_newest_closed():
     assert (b.kind, b.number) == ("touch", 12)
 
 
+def test_plan_reopens_closest_closed_issue():
+    # Zwei geschlossene Issues in Reichweite: das zeitlich naechste geht auf,
+    # nicht das mit der hoechsten Nummer.
+    ev = _event(peak_h=30)
+    near = _closed(37, _event(peak_h=0))  # 30 h entfernt
+    far_newer = _closed(40, _event(peak_h=70))  # 40 h entfernt
+    (a,) = alerts.plan([ev], [near, far_newer], NOW, THRESHOLDS)
+    assert (a.kind, a.number) == ("reopen", 37)
+
+
 def test_plan_deadband_does_not_reopen():
     ev = _event(stufe=None, peak_cm=830.0)
     assert alerts.plan([ev], [_closed(3, ev)], NOW, THRESHOLDS) == []
@@ -252,7 +262,7 @@ def test_body_shows_peak_and_stand():
     body = alerts.issue_body(ev, "aaronspring", stand=stand)
     assert "**Scheitel:** 10.01.2026 15:00" in body
     assert "901 cm" in body
-    assert "**Stand (Vorhersage-Lauf):** 10.01.2026 00:05" in body
+    assert "**Stand (Deploy):** 10.01.2026 00:05" in body
     parsed = alerts.parse_open_issue(1, body, is_open=False)
     assert parsed is not None and parsed.is_open is False
 
