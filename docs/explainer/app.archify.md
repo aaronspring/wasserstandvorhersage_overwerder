@@ -10,9 +10,9 @@ Die App rechnet die BSH-Vorhersagen von **Zollenspieker** und **St. Pauli** zeit
 @answer scope="Stand: 30.11.2026 · Einheiten cm über PNP · Zeiten intern UTC"
 @meta locale=en
 @source plan title="PLAN_MWP.md: Methodik" path=PLAN_MWP.md lines=1:60
-@source interpolate title="model.interpolate" path=wasserstand_overwerder/model.py lines=94:106
-@source calibrate title="model.calibrate" path=wasserstand_overwerder/model.py lines=108:169
-@source bias title="model.recent_bias_cm" path=wasserstand_overwerder/model.py lines=172:189
+@source interpolate title="model.interpolate" path=wasserstand_overwerder/model.py lines=101:112
+@source calibrate title="model.calibrate" path=wasserstand_overwerder/model.py lines=115:176
+@source bias title="model.recent_bias_cm" path=wasserstand_overwerder/model.py lines=179:204
 @source deploy title="Deploy-Workflow (stündlich)" path=.github/workflows/deploy.yml lines=1:80
 @source alerts title="alerts.detect_events und plan" path=wasserstand_overwerder/alerts.py lines=116:180
 @source thresholds title="Schwellen Gelände und Sturmflut (config.py)" path=wasserstand_overwerder/config.py lines=68:102
@@ -51,7 +51,7 @@ Die App rechnet die BSH-Vorhersagen von **Zollenspieker** und **St. Pauli** zeit
 
 ## Wie wird aus zwei Pegeln eine Vorhersage für Overwerder? {#modell}
 
-Overwerder liegt bei Elbe-km 605,3, etwa 28 % der Strecke von Zollenspieker Richtung St. Pauli.[](source:plan) Das Modell verschiebt beide Kurven um die Laufzeit der Tidewelle und mischt sie dann gewichtet:
+Overwerder liegt bei Elbe-km 605,3, etwa 28 % der Strecke von Zollenspieker Richtung St. Pauli.[](source:plan) Ausführlich mit Messwerten: [So rechnet das Vorhersagemodell](https://aaronspring.github.io/wasserstandvorhersage_overwerder/explainer/modell.html). Das Modell verschiebt beide Kurven um die Laufzeit der Tidewelle und mischt sie dann gewichtet:
 
 ```text title="Modellgleichung (model.interpolate)"
 O(t) = a_up · Z(t + f·τ) + a_down · P(t − (1−f)·τ) + c
@@ -109,7 +109,7 @@ Die Sturmflut-Schwellen gelten am Pegel St. Pauli. Die App übersetzt sie über 
 
 ## Was zeigt die Overhaken-Karte? {#karte}
 
-Die Karte zeigt die Kolonie Overhaken zum gewählten Zeitpunkt: wo Wasser steht und wie tief.[](source:inundation) Python erzeugt einmal ein statisches Gelände-Asset; die Tiefen rechnet der Browser.
+Die Karte zeigt die Kolonie Overhaken zum gewählten Zeitpunkt: wo Wasser steht und wie tief.[](source:inundation) Ausführlich: [So rechnet die Überflutungskarte](https://aaronspring.github.io/wasserstandvorhersage_overwerder/explainer/ueberflutung.html). Python erzeugt einmal ein statisches Gelände-Asset; die Tiefen rechnet der Browser.
 
 @facts
 | Gelände | DGM1 2022 der LGV, 1 m, ±15 cm |
@@ -117,6 +117,11 @@ Die Karte zeigt die Kolonie Overhaken zum gewählten Zeitpunkt: wo Wasser steht 
 | Gebäude | LoD2, 37 Hütten mit Parzellen-Nummer |
 | Wasserstand | Over bzw. Overwerder, PNP = −5,098 m NHN |
 | Physik im Browser | Badewanne mit Verbindung, Fließzeit, Versickerung und Bodenspeicher |
+
+## Wo geht es weiter? {#weiter}
+
+- [So rechnet das Vorhersagemodell](https://aaronspring.github.io/wasserstandvorhersage_overwerder/explainer/modell.html): Laufzeit der Tidewelle, Kalibrierung, Güte gegen den Pegel Over, Messlücken und Bias-Fenster.
+- [So rechnet die Überflutungskarte](https://aaronspring.github.io/wasserstandvorhersage_overwerder/explainer/ueberflutung.html): Überlaufhöhe, Fließzeit, Bodenspeicher und ab welchem Wasserstand welche Hütten nass werden.
 
 ## Wo hat das Modell Grenzen? {#grenzen}
 

@@ -1,6 +1,6 @@
 # Erklärseiten (Archify)
 
-Die Web-App verlinkt drei statische Erklärseiten über ⓘ-Symbole (`web/src/InfoMenu.tsx`): oben links in der Vorhersage-Karte ein Menü mit App und Modell, neben dem Titel der Overhaken-Karte die Überflutungsseite.
+Die Web-App verlinkt drei statische Erklärseiten über je ein ⓘ-Symbol (`web/src/InfoMenu.tsx`): am Seitentitel die App-Übersicht, in der Button-Leiste der Vorhersage-Karte das Modell, am Titel der Overhaken-Karte die Überflutungskarte. Die App-Übersicht verlinkt die beiden anderen Seiten (absolute GitHub-Pages-URLs, Archify erlaubt keine relativen Links).
 
 | Seite | Entwurf | Ausgabe |
 | --- | --- | --- |
@@ -29,3 +29,8 @@ rm web/public/explainer/*.json   # Prüfprotokolle nicht ausliefern
 
 Ändern sich Zeilen in `model.py` oder `config.py`, die Angaben `lines=` in den
 `@source`-Zeilen der Entwürfe nachziehen.
+
+**Quellen-Commits:** `--repo-root .` pinnt jede Code-Quelle auf den aktuellen
+`HEAD`. Wird ein Branch per Squash gemergt, fehlen diese Commits auf `main` und
+die Quellenlinks zeigen ins Leere. Daher entweder mit Merge-Commit mergen oder
+die Seiten nach dem Merge auf `main` neu bauen.

@@ -63,7 +63,10 @@ export default function App() {
     <div className="app">
       <header className="head">
         <div className="head-text">
-          <h1>Wasserstandsvorhersage Overwerder</h1>
+          <h1>
+            Wasserstandsvorhersage Overwerder{" "}
+            <InfoMenu className="title-info" explainer={EXPLAINERS.app} />
+          </h1>
           <p className="sub">
             Tideelbe · km 605,3 ·{" "}
             <span
@@ -126,10 +129,6 @@ export default function App() {
 
       <div className="chart-map">
         <main className="chart-card">
-          <InfoMenu
-            className="chart-info"
-            links={[EXPLAINERS.app, EXPLAINERS.modell]}
-          />
           {error && (
             <div className="status">
               Daten konnten nicht geladen werden ({error}).

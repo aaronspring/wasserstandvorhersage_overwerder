@@ -9,11 +9,11 @@ Das Modell verschiebt die BSH-Kurven von Zollenspieker und St. Pauli um die Lauf
 
 @answer scope="Snapshot 30.11.2026 · PEGELONLINE-Messung 31.10.–30.11.2026 · eigene Auswertung · Eingänge gemessen, nicht BSH-Vorhersage"
 @meta locale=en
-@source interpolate title="model.interpolate" path=wasserstand_overwerder/model.py lines=94:106
-@source calibrate title="model.calibrate" path=wasserstand_overwerder/model.py lines=108:169
-@source grid title="model._on_grid" path=wasserstand_overwerder/model.py lines=72:92
+@source interpolate title="model.interpolate" path=wasserstand_overwerder/model.py lines=101:112
+@source calibrate title="model.calibrate" path=wasserstand_overwerder/model.py lines=115:176
+@source grid title="model._on_grid" path=wasserstand_overwerder/model.py lines=72:98
 @source params title="Params und Entfernungsgewichte" path=wasserstand_overwerder/model.py lines=26:45
-@source bias title="model.recent_bias_cm" path=wasserstand_overwerder/model.py lines=172:189
+@source bias title="model.recent_bias_cm" path=wasserstand_overwerder/model.py lines=179:204
 @source caveat title="CAVEAT.md: Grenzen bei Sturmflut" path=docs/CAVEAT.md lines=40:95
 @source tests title="Synthetik-Tests des Modells" path=tests/test_model.py lines=62:88
 
@@ -100,7 +100,7 @@ Auf den sauberen Minuten bewertet, sind beide Parametersätze fast gleich gut (M
 
 ## Über welches Fenster wird der Bias korrigiert? {#bias}
 
-`export_web.py --bias-correct` zieht das mittlere Residuum Modell − Over von der ganzen Vorhersage ab. Das Fenster ist jetzt eine volle Tideperiode, 12,42 h, statt 6 h.[](source:bias) Ein Rückblick-Test mit 106 Startzeiten im 6-h-Takt misst den Fehler der jeweils nächsten 24 h.
+`export_web.py --bias-correct` zieht das mittlere Residuum Modell − Over von der ganzen Vorhersage ab. Das Fenster ist jetzt eine volle Tideperiode, 12,42 h, statt 6 h. Decken Modell und Messung weniger als 90 % davon ab, wird nicht korrigiert.[](source:bias) Ein Rückblick-Test mit 106 Startzeiten im 6-h-Takt misst den Fehler der jeweils nächsten 24 h.
 
 | Fenster | MAE der nächsten 24 h |
 | --- | --- |

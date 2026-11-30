@@ -91,71 +91,27 @@ body {
   color: var(--ink);
 }
 
-/* Info-Symbol (InfoMenu.tsx): Erklaerseiten je Karte. */
-.info-menu {
-  position: relative;
-}
-
+/* Info-Symbol (InfoMenu.tsx): Erklaerseite je Bereich. */
 .info-toggle {
   display: inline-flex;
   color: var(--muted);
-  cursor: pointer;
-  list-style: none;
   transition: color 0.12s ease;
 }
 
-.info-toggle::-webkit-details-marker {
-  display: none;
-}
-
-.info-toggle:hover,
-.info-menu[open] .info-toggle {
+.info-toggle:hover {
   color: var(--ink);
 }
 
-.info-popover {
-  position: absolute;
-  left: 0;
-  top: calc(100% + 6px);
-  z-index: 20;
-  display: flex;
-  flex-direction: column;
-  min-width: 13rem;
-  padding: 4px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
-}
-
-.info-popover a {
-  padding: 8px 10px;
-  border-radius: 6px;
-  font-size: 0.85rem;
-  font-weight: 400;
-  color: var(--ink);
-  text-decoration: none;
-}
-
-.info-popover a:hover {
-  background: var(--border);
-}
-
-/* In der Vorhersage-Karte oben links, ueber der Mondleiste (rechts sitzen die
-   Zoom-Buttons). */
-.chart-card {
-  position: relative;
-}
-
-.chart-info {
-  position: absolute;
-  top: 12px;
-  left: 14px;
-  z-index: 3;
-}
-
+/* Am Titel und an der Kartenueberschrift: auf die Textmitte setzen. */
+.title-info,
 .map-info {
-  vertical-align: -3px;
+  vertical-align: -2px;
+}
+
+/* In der Vorhersage-Karte in der Button-Leiste (.chart-controls), deren Platz
+   ueber der Mondleiste ohnehin freigehalten ist. */
+.chart-info {
+  align-self: center;
 }
 
 .head h1 {

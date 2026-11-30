@@ -1,8 +1,8 @@
-// Info-Symbol in einer Karte: oeffnet die statischen Erklaerseiten
-// (web/public/explainer/*.html, Archify, siehe docs/explainer/) im neuen Tab.
-// Ein Link -> direkt verlinktes Symbol, mehrere -> kleines Menue.
+// Info-Symbol: verlinkt eine statische Erklaerseite (web/public/explainer/*.html,
+// Archify, siehe docs/explainer/) im neuen Tab. Je eins am Seitentitel (App),
+// in der Vorhersage-Karte (Modell) und an der Overhaken-Karte (Ueberflutung).
 
-export interface InfoLink {
+export interface Explainer {
   href: string;
   label: string;
 }
@@ -11,65 +11,42 @@ const BASE = `${import.meta.env.BASE_URL}explainer/`;
 
 export const EXPLAINERS = {
   app: { href: `${BASE}app.html`, label: "So funktioniert die App" },
-  modell: { href: `${BASE}modell.html`, label: "Das Vorhersagemodell" },
+  modell: { href: `${BASE}modell.html`, label: "So rechnet das Vorhersagemodell" },
   ueberflutung: {
     href: `${BASE}ueberflutung.html`,
     label: "So rechnet die Überflutungskarte",
   },
-} satisfies Record<string, InfoLink>;
-
-function InfoIcon() {
-  return (
-    <svg
-      width="18"
-      height="18"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      aria-hidden="true"
-    >
-      <circle cx="12" cy="12" r="10" />
-      <path d="M12 11v6M12 7.5v.01" />
-    </svg>
-  );
-}
+} satisfies Record<string, Explainer>;
 
 export default function InfoMenu({
-  links,
+  explainer,
   className = "",
 }: {
-  links: InfoLink[];
+  explainer: Explainer;
   className?: string;
 }) {
-  if (links.length === 1) {
-    const [l] = links;
-    return (
-      <a
-        className={`info-toggle ${className}`}
-        href={l.href}
-        target="_blank"
-        rel="noopener noreferrer"
-        title={`${l.label} (Erklärseite)`}
-        aria-label={`${l.label} (Erklärseite, neuer Tab)`}
-      >
-        <InfoIcon />
-      </a>
-    );
-  }
   return (
-    <details className={`info-menu ${className}`}>
-      <summary className="info-toggle" title="Wie funktioniert das?" aria-label="Erklärseiten">
-        <InfoIcon />
-      </summary>
-      <div className="info-popover">
-        {links.map((l) => (
-          <a key={l.href} href={l.href} target="_blank" rel="noopener noreferrer">
-            {l.label}
-          </a>
-        ))}
-      </div>
-    </details>
+    <a
+      className={`info-toggle ${className}`}
+      href={explainer.href}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={`${explainer.label} (Erklärseite)`}
+      aria-label={`${explainer.label} (Erklärseite, neuer Tab)`}
+    >
+      <svg
+        width="18"
+        height="18"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        aria-hidden="true"
+      >
+        <circle cx="12" cy="12" r="10" />
+        <path d="M12 11v6M12 7.5v.01" />
+      </svg>
+    </a>
   );
 }

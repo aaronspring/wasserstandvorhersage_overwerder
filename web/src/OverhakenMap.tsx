@@ -780,7 +780,7 @@ export default function OverhakenMap({
         <div>
           <h2>
             Overhaken zum gewählten Zeitpunkt{" "}
-            <InfoMenu className="map-info" links={[EXPLAINERS.ueberflutung]} />
+            <InfoMenu className="map-info" explainer={EXPLAINERS.ueberflutung} />
           </h2>
           <p className="map-when">
             <span className={`map-src map-src-${source}`}>{label}</span>
