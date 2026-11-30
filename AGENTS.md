@@ -192,7 +192,9 @@ cd web && npm run dev                    # Frontend lokal (data.json vorher erze
 - **Overhaken-Karte (Web):** `web/src/OverhakenMap.tsx` zeigt die Kolonie zum
   Zeitpunkt der per Klick fixierten Ablese-Linie (sonst Hover im Chart, sonst
   jetzt); Hover auf der Karte zeigt Wassertiefe/Gelaende an der Stelle;
-  Zoom/Verschieben ueber `web/src/useZoom.ts` (CSS-Transform auf `.map-layers`;
+  Zoom/Verschieben ueber `web/src/useZoom.ts` (CSS-Transform auf `.map-layers` nur
+  fuer Raster (Luftbild/Canvas); die SVG-Ebene `.map-vector` (Gebaeude, Nummern)
+  zoomt per viewBox, sonst wird sie pixelig;
   +/-, Strg+Mausrad, Pinch), Parzellen-Nummern erst ab 1,4 px/m;
   Klick auf eine Top-10-/Sturmflut-Stufen-Linie im Chart setzt
   `cursor.scenario` -> Karte zeigt den Scheitel aus

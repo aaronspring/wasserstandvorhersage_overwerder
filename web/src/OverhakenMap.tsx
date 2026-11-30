@@ -743,6 +743,12 @@ export default function OverhakenMap({
   const pxPerM = (zoom.size.w / wm) * v.k;
   const showParz = pxPerM >= 1.4;
   const parzFont = 11 / Math.max(pxPerM, 1e-6);
+  // Sichtbarer Ausschnitt in Metern (entspricht translate/scale der Raster-Ebenen).
+  const { w: fw, h: fh } = zoom.size;
+  const viewBox =
+    fw > 0 && fh > 0
+      ? `${(-v.x / (fw * v.k)) * wm} ${(-v.y / (fh * v.k)) * hm} ${wm / v.k} ${hm / v.k}`
+      : `0 0 ${wm} ${hm}`;
 
   // Wert an der Mausposition auf der Karte.
   let probeText: string[] | null = null;
@@ -857,7 +863,11 @@ export default function OverhakenMap({
             <img src={`${import.meta.env.BASE_URL}${a.photo.file}`} alt="" draggable={false} />
           )}
           <canvas ref={canvas} width={a.width} height={a.height} />
-          <svg viewBox={`0 0 ${wm} ${hm}`} preserveAspectRatio="none">
+        </div>
+        {/* Vektor-Ebene bewusst ausserhalb von .map-layers: Gezoomt wird ueber die
+            viewBox statt per CSS-scale, sonst rastert der Browser Gebaeude und
+            Nummern in Grundaufloesung und vergroessert die Pixel. */}
+        <svg className="map-vector" viewBox={viewBox} preserveAspectRatio="none">
             {bldg.map((b, i) => {
               const d = status[i];
               return (
@@ -906,8 +916,7 @@ export default function OverhakenMap({
                 {txt}
               </text>
             ))}
-          </svg>
-        </div>
+        </svg>
         <div className="map-zoom" onPointerDown={(e) => e.stopPropagation()}>
           <button
             type="button"

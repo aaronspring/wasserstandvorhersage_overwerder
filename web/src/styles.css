@@ -412,7 +412,7 @@ body {
 
 .map-layers canvas,
 .map-layers img,
-.map-layers svg {
+.map-vector {
   position: absolute;
   inset: 0;
   width: 100%;
