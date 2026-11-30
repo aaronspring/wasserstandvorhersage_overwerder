@@ -91,6 +91,56 @@ body {
   color: var(--ink);
 }
 
+.explainer-menu {
+  position: relative;
+  flex: none;
+}
+
+.explainer-toggle {
+  display: inline-flex;
+  margin-top: 2px;
+  color: var(--secondary);
+  cursor: pointer;
+  list-style: none;
+  transition: color 0.12s ease;
+}
+
+.explainer-toggle::-webkit-details-marker {
+  display: none;
+}
+
+.explainer-toggle:hover,
+.explainer-menu[open] .explainer-toggle {
+  color: var(--ink);
+}
+
+.explainer-popover {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 6px);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  min-width: 13rem;
+  padding: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+}
+
+.explainer-popover a {
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-size: 0.85rem;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.explainer-popover a:hover {
+  background: var(--border);
+}
+
 .head h1 {
   margin: 0;
   font-size: clamp(1.25rem, 4vw, 1.6rem);

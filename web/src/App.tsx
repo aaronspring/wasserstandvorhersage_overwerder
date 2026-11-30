@@ -81,6 +81,43 @@ export default function App() {
           )}
         </div>
         <div className="header-links">
+          <details className="explainer-menu">
+            <summary
+              className="explainer-toggle"
+              aria-label="Erklärungen zur App und zum Modell"
+              title="Wie funktioniert das?"
+            >
+              <svg
+                width="22"
+                height="22"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="12" r="10" />
+                <path d="M12 11v6M12 7.5v.01" />
+              </svg>
+            </summary>
+            <div className="explainer-popover">
+              <a
+                href={`${import.meta.env.BASE_URL}explainer/app.html`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                So funktioniert die App
+              </a>
+              <a
+                href={`${import.meta.env.BASE_URL}explainer/modell.html`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Das Vorhersagemodell
+              </a>
+            </div>
+          </details>
           <a
             className="alert-link"
             href="https://github.com/aaronspring/wasserstandvorhersage_overwerder/issues?q=label%3Awasserstand-alert"

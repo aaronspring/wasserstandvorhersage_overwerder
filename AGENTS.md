@@ -37,6 +37,7 @@ inundation.py     CLI: Gelaende-Asset der Overhaken-Karte -> web/public/overhake
 build_history.py  CLI: voller Backfill des jaehrl. Parquet-Archivs (einmalig)
 update_history.py CLI: inkrementelles Monatsupdate (nur juengste year=YYYY -> HF)
 web/              React+Vite+TS Single-Page-App (Recharts), Deploy nach GitHub Pages
+docs/explainer/   Archify-Entwuerfe der Erklaerseiten -> web/public/explainer/*.html (Snapshot, README)
 tests/test_model.py      Synthetik-Tests (netzwerkfrei)
 tests/test_sturmflut.py  Synthetik-Tests fuer Thw/Klassifikation/Trend (netzwerkfrei)
 tests/test_webexport.py  Struktur-Tests fuer data.json (netzwerkfrei)
