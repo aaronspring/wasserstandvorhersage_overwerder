@@ -14,9 +14,11 @@ Die Karte vergleicht für jede 2-m-Zelle den Wasserstand am Pegel Over mit der *
 @source travel title="inundation.travel_distance" path=wasserstand_overwerder/inundation.py lines=217:244
 @source bed title="fill_riverbed und channel_mask" path=wasserstand_overwerder/inundation.py lines=147:168
 @source fillmask title="water_fill_mask (Platzhalter im DGM1)" path=wasserstand_overwerder/inundation.py lines=170:183
-@source surface title="surfaceFn: Auflauf und Ablauf" path=web/src/OverhakenMap.tsx lines=173:205
-@source pond title="pondFn: Bodenspeicher beim Auflauf" path=web/src/OverhakenMap.tsx lines=228:319
-@source params title="Parameter: Versickerung, Boden, Fließgeschwindigkeit" path=wasserstand_overwerder/config.py lines=249:291
+@source surface title="surfaceFn: Auflauf und Ablauf" path=web/src/OverhakenMap.tsx lines=165:197
+@source pond title="pondFn: Bodenspeicher beim Auflauf" path=web/src/OverhakenMap.tsx lines=220:311
+@source params title="Parameter: Versickerung, Boden, Fließgeschwindigkeit" path=wasserstand_overwerder/config.py lines=267:309
+@source anim title="Flut-Animation: Scheitel ±12 h, Anhalten per Klick" path=web/src/OverhakenMap.tsx lines=622:655
+@source events title="Top-10 und typische Ereignisse je Schwelle" path=wasserstand_overwerder/config.py lines=124:154
 @source asset title="Karten-Asset overhaken.json (Gelände, Gebäude)" path=web/public/overhaken.json
 
 ## Was rechnet Python einmal, was der Browser je Zeitpunkt? {#ablauf}
@@ -76,6 +78,26 @@ Werte der Tabelle sind ein Beispiel. Gerechnet wird mit morphologischer Rekonstr
 | 1069 cm, sehr schwere Sturmflut | 93 % | 37 |
 
 Unter 840 cm füllen sich nur Ufer, Priel und tiefe Mulden. Die niedrigsten Hütten liegen bei 3,34 m NHN, also 844 cm über PNP. Zwischen 860 und 900 cm steigt die nasse Fläche von 46 auf 77 %. Ausgewertet aus dem eingecheckten Karten-Asset.[](source:asset)
+
+## Wie sah eine echte Sturmflut aus? {#vergangene-fluten}
+
+Ein Klick im Diagramm auf die Linie **Wasser auf Gelände**, eine **Sturmflut-Stufe** oder eine **Top-10-Sturmflut** spielt ein gemessenes Ereignis ab. Die Karte rechnet dabei genauso wie für die Vorhersage, nur mit der Over-Messkurve des Ereignisses.[](source:anim)
+
+- Gezeigt wird der Scheitel ±12 h in 10-Minuten-Schritten, etwa 15 s je Durchlauf, dann von vorn.
+- Das Diagramm zeigt statt Messung und Vorhersage die Messkurve des Ereignisses; eine senkrechte Linie markiert den Zeitpunkt der Karte, „jetzt" entfällt.
+- Ein Klick auf die Karte oder **Anhalten** stoppt die Animation, ein weiterer Klick spielt weiter. **Zurück zur Vorhersage** beendet sie.
+- Die Kurve beginnt 72 h vor dem Scheitel, damit Vortiden, Bodenspeicher und Stauwasser schon stimmen, wenn die Animation einsetzt.
+
+Je Schwelle steht ein benannter Sturm, dessen Scheitel am Pegel Over knapp über der Schwelle lag.[](source:events)
+
+| Linie im Diagramm | Ereignis | Scheitel am Pegel Over | Link |
+| --- | --- | --- | --- |
+| Wasser auf Gelände (834 cm) | 2018-Friederike | 845 cm | [abspielen](https://aaronspring.github.io/wasserstandvorhersage_overwerder/#flut=wasser-auf-gelaende) |
+| Sturmflut (888 cm) | 2024-Jitka | 912 cm | [abspielen](https://aaronspring.github.io/wasserstandvorhersage_overwerder/#flut=sturmflut) |
+| schwere Sturmflut (979 cm) | 2020-Sabine | 996 cm | [abspielen](https://aaronspring.github.io/wasserstandvorhersage_overwerder/#flut=schwere-sturmflut) |
+| sehr schwere Sturmflut (1069 cm) | 2022-Zeynep | 1110 cm | [abspielen](https://aaronspring.github.io/wasserstandvorhersage_overwerder/#flut=sehr-schwere-sturmflut) |
+
+Die zehn höchsten Sturmfluten seit 2000 lassen sich ebenso abspielen, von [2013-Xaver](https://aaronspring.github.io/wasserstandvorhersage_overwerder/#flut=1) bis [2008-Emma](https://aaronspring.github.io/wasserstandvorhersage_overwerder/#flut=10); die Liste mit allen Links steht in `docs/TOP_10_STURMFLUTEN.md`.
 
 ## Warum steht das Wasser nicht sofort überall? {#verzoegerung}
 

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import Chart, { SERIES } from "./Chart";
+import { useScenarioEnd } from "./cursor";
 import { fmtDateTime } from "./format";
 import { moonPhase } from "./moon";
 import InfoMenu, { EXPLAINERS } from "./InfoMenu";
@@ -27,6 +28,12 @@ export default function App() {
   // BSH-Sturmflut-Klassen (Sturmflut/schwere/sehr schwere) als Referenzlinien;
   // Default aus, da sie wie die Top-10 weit ueber Normaltiden liegen.
   const [showSturmflut, setShowSturmflut] = useState(false);
+  // Zurueck zur Vorhersage (Flut-Modus beendet): Legende wie beim Start.
+  useScenarioEnd(() => {
+    setHidden(new Set());
+    setShowSurges(false);
+    setShowSturmflut(false);
+  });
 
   const toggle = (k: SeriesKey) =>
     setHidden((prev) => {

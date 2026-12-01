@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { setCursor, useCursor, type Scenario } from "./cursor";
+import { setCursor, useCursor, useScenarioEnd, type Scenario } from "./cursor";
+import { FLOOD_HALF_MS, findEvent, useEvents, type Events, type SurgeEvent } from "./events";
 import { MAX_ZOOM, useZoom } from "./useZoom";
 import { fmtDateShort, fmtTime, fmtWeekday } from "./format";
 import type { Payload, Point } from "./types";
@@ -18,17 +19,12 @@ import InfoMenu, { EXPLAINERS } from "./InfoMenu";
 // Methodik in docs/INUNDATION.md.
 
 const ASSET_URL = `${import.meta.env.BASE_URL}overhaken.json`;
-// Over-Kurven der Top-Sturmfluten (export_surge_events.py), cm ueber PNP.
-const EVENTS_URL = `${import.meta.env.BASE_URL}surge_events.json`;
+// Animation: Scheitel -12 h ... +12 h in 10-min-Schritten, 144 Bilder in ~15 s,
+// dann von vorn.
+const ANIM_HALF_MS = FLOOD_HALF_MS;
+const ANIM_STEP_MS = 10 * 60_000;
+const ANIM_TICK_MS = 100;
 
-interface SurgeEvent {
-  rank: number;
-  label: string;
-  cm: number;
-  peak: string;
-  peak_cm: number;
-  series: Point[];
-}
 const LAND = 0;
 const RIVER = 1;
 const MAX_DEPTH_CM = 250;
@@ -124,13 +120,9 @@ function buildLevel(data: Payload, gaugeZero: number): Level | null {
   return levelFrom([...obs, ...fc], obsEnd);
 }
 
-// Szenario-Kurve: Ereignis (cm ueber PNP), optional um `shiftCm` verschoben;
-// alles gilt als Messung.
-function buildEventLevel(ev: SurgeEvent, gaugeZero: number, shiftCm = 0): Level | null {
-  const pts = ev.series.map((p): [number, number] => [
-    Date.parse(p[0]),
-    p[1] + shiftCm + gaugeZero * 100,
-  ]);
+// Szenario-Kurve: Ereignis (cm ueber PNP); alles gilt als Messung.
+function buildEventLevel(ev: SurgeEvent, gaugeZero: number): Level | null {
+  const pts = ev.series.map((p): [number, number] => [Date.parse(p[0]), p[1] + gaugeZero * 100]);
   return levelFrom(pts, Infinity);
 }
 
@@ -544,41 +536,17 @@ interface ScenarioLevel {
   level: Level;
   peak: number;
   badge: string;
-  text: string;
 }
 
-// Top-Sturmflut: echte Over-Kurve bis zum Scheitel. Sturmflut-Stufe: Kurve des
-// Ereignisses mit dem naechstgelegenen Scheitel, so verschoben, dass der
-// Scheitel genau auf der Stufe liegt (Szenario, keine Messung).
-function scenarioLevel(
-  s: Scenario | null,
-  events: SurgeEvent[],
-  gaugeZero: number,
-): ScenarioLevel | null {
-  if (!s || !events.length) return null;
-  if (s.kind === "event") {
-    const ev = events.find((e) => e.rank === s.rank);
-    const level = ev && buildEventLevel(ev, gaugeZero);
-    if (!ev || !level) return null;
-    const peak = Date.parse(ev.peak);
-    return {
-      level,
-      peak,
-      badge: `#${ev.rank} ${ev.label}`,
-      text: `Scheitel ${fmtDateYear(peak)} Uhr · ${Math.round(ev.peak_cm)} cm · Messung`,
-    };
-  }
-  const ev = events.reduce((b, e) =>
-    Math.abs(e.peak_cm - s.cm) < Math.abs(b.peak_cm - s.cm) ? e : b,
-  );
-  const shift = s.cm - ev.peak_cm;
-  const level = buildEventLevel(ev, gaugeZero, shift);
-  if (!level) return null;
+// Top-Sturmflut bzw. typisches echtes Ereignis der Schwelle: Over-Messkurve.
+function scenarioLevel(s: Scenario | null, ev: Events, gaugeZero: number): ScenarioLevel | null {
+  const e = findEvent(s, ev);
+  const level = e && buildEventLevel(e, gaugeZero);
+  if (!e || !level) return null;
   return {
     level,
-    peak: Date.parse(ev.peak),
-    badge: "Szenario",
-    text: `${s.stufe} ${Math.round(s.cm)} cm am Scheitel`,
+    peak: Date.parse(e.peak),
+    badge: e.rank != null ? `#${e.rank} ${e.label}` : `${e.stufe}: ${e.label}`,
   };
 }
 
@@ -622,16 +590,10 @@ export default function OverhakenMap({
       .catch(() => setMissing(true));
   }, []);
 
-  const [events, setEvents] = useState<SurgeEvent[]>([]);
-  useEffect(() => {
-    fetch(EVENTS_URL)
-      .then((r) => (r.ok ? r.json() : { events: [] }))
-      .then((j: { events?: SurgeEvent[] }) => setEvents(j.events ?? []))
-      .catch(() => setEvents([]));
-  }, []);
+  const events = useEvents();
 
-  // Klick auf eine Sturmflut-Linie im Chart: Ereignis-/Szenario-Kurve statt der
-  // Vorhersage, Zeitpunkt = Scheitel.
+  // Klick auf eine Sturmflut-/Schwellen-Linie im Chart: Ereigniskurve statt der
+  // Vorhersage, animiert um den Scheitel; Klick auf die Karte haelt an/spielt weiter.
   const scen = useMemo(
     () => (grid ? scenarioLevel(cursor.scenario, events, grid.a.gauge_zero_m_nhn) : null),
     [cursor.scenario, events, grid],
@@ -657,7 +619,40 @@ export default function OverhakenMap({
       : cursor.hover != null
         ? "hover"
         : "now";
-  const when = scen ? scen.peak : (cursor.pinned ?? cursor.hover ?? clock);
+  // Animationszeitpunkt samt Ereignis (Scheitel), damit beim Wechsel kein Bild
+  // mit der Zeit des alten Ereignisses auf der neuen Kurve entsteht.
+  const [anim, setAnim] = useState<{ peak: number; t: number } | null>(null);
+  const [playing, setPlaying] = useState(true);
+  useEffect(() => {
+    // Bei reduzierter Bewegung angehalten starten (Abspielen per Button).
+    setPlaying(!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+  }, [scen]);
+  useEffect(() => {
+    if (!scen || !playing) return;
+    const lo = scen.peak - ANIM_HALF_MS;
+    const hi = scen.peak + ANIM_HALF_MS;
+    const id = setInterval(
+      () =>
+        setAnim((a) => {
+          const t = a?.peak === scen.peak ? a.t + ANIM_STEP_MS : lo;
+          return { peak: scen.peak, t: t > hi ? lo : t };
+        }),
+      ANIM_TICK_MS,
+    );
+    return () => clearInterval(id);
+  }, [scen, playing]);
+  const animT = scen ? (anim?.peak === scen.peak ? anim.t : scen.peak - ANIM_HALF_MS) : null;
+  // Animationszeitpunkt fuer die senkrechte Linie im Chart.
+  useEffect(() => setCursor({ anim: animT }), [animT]);
+  // Hash ohne passendes Ereignis (#flut=11, Tippfehler): Szenario loesen statt
+  // still die Vorhersage mit einem toten Szenario zu zeigen.
+  const loaded = events.events.length + events.typical.length > 0;
+  useEffect(() => {
+    if (grid && loaded && cursor.scenario && !scen) setCursor({ scenario: null });
+  }, [grid, loaded, cursor.scenario, scen]);
+  // Klick (kein Ziehen/Zoomen) auf die Karte: Animation anhalten/fortsetzen.
+  const downAt = useRef<{ x: number; y: number } | null>(null);
+  const when = animT ?? cursor.pinned ?? cursor.hover ?? clock;
 
   // Mauszeiger ueber der Karte: Position in % des Rahmens (fuer die Anzeige)
   // und in % der (gezoomten) Karte (ax/ay, fuer die Rasterzelle).
@@ -676,6 +671,8 @@ export default function OverhakenMap({
   );
 
   const zoom = useZoom(frame, !!(grid && level && lv && water));
+  // Zurueck zur Vorhersage: ganze Karte wie beim Start.
+  useScenarioEnd(zoom.reset);
 
   // Ohne Luftbild im Asset (WMS beim Erzeugen nicht erreichbar) waere der
   // Satellit-Stil leer -> dann Hoehen zeigen.
@@ -793,11 +790,20 @@ export default function OverhakenMap({
             <span className={`map-src map-src-${source}`}>{label}</span>
             {scen ? (
               <>
-                {scen.text}{" "}
+                {fmtDateYear(lv.at)} Uhr · {Math.round(overCm)} cm · Messung{" "}
                 <button
                   type="button"
                   className="chart-btn map-back"
-                  onClick={() => setCursor({ scenario: null })}
+                  aria-pressed={!playing}
+                  title="Auch per Klick auf die Karte"
+                  onClick={() => setPlaying((p) => !p)}
+                >
+                  {playing ? "Anhalten" : "Abspielen"}
+                </button>
+                <button
+                  type="button"
+                  className="chart-btn map-back"
+                  onClick={() => setCursor({ scenario: null, hover: null })}
                 >
                   Zurück zur Vorhersage
                 </button>
@@ -842,6 +848,15 @@ export default function OverhakenMap({
         className={`map-frame${zoomed ? " zoomed" : ""}`}
         style={{ aspectRatio: `${wm} / ${hm}`, touchAction: zoomed ? "none" : "pan-y" }}
         {...zoom.handlers}
+        onPointerDown={(e) => {
+          downAt.current = { x: e.clientX, y: e.clientY };
+          zoom.handlers.onPointerDown(e);
+        }}
+        onClick={(e) => {
+          const d = downAt.current;
+          if (!scen || !d || (e.target as Element).closest("button")) return;
+          if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5) setPlaying((p) => !p);
+        }}
         onMouseMove={(e) => {
           const r = e.currentTarget.getBoundingClientRect();
           const px = e.clientX - r.left;

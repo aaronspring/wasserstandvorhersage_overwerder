@@ -36,20 +36,21 @@ def test_event_series_window_and_exact_peak():
     out, t_max, v_max = surge_events.event_series(s, peak + pd.Timedelta(minutes=20))
     assert t_max == peak and abs(v_max - 1100.0) < 1e-6
     assert out.max() == v_max and out.idxmax() == peak
-    assert out.index[0] >= peak + pd.Timedelta(minutes=20) - pd.Timedelta(hours=72)
-    assert out.index[-1] <= peak + pd.Timedelta(minutes=20) + pd.Timedelta(hours=6)
+    # Fenster um den gemessenen Scheitel, nicht um die Listen-Zeit: die
+    # Animation (Scheitel +-12 h) reicht sonst ueber das Kurvenende hinaus.
+    after = pd.Timedelta(hours=config.SURGE_EVENT_AFTER_H)
+    assert out.index[0] >= peak - pd.Timedelta(hours=config.SURGE_EVENT_BEFORE_H)
+    assert peak + after - pd.Timedelta(minutes=10) <= out.index[-1] <= peak + after
     assert out.index.is_monotonic_increasing and out.index.is_unique
 
 
 def test_build_events_uses_config():
-    parts = [
-        _minutely(surge_events.peak_utc(t))
-        for t in config.STURMFLUT_SCHEITEL_ZEIT.values()
-    ]
+    parts = [_minutely(surge_events.peak_utc(t)) for t in surge_events.event_times()]
     s = pd.concat(parts).sort_index()
     s = s[~s.index.duplicated()]
-    ev = surge_events.build_events(s)
-    assert [e["rank"] for e in ev] == sorted(config.STURMFLUT_SCHEITEL_CM)
-    for e in ev:
+    out = surge_events.build_events(s)
+    assert [e["rank"] for e in out["events"]] == sorted(config.STURMFLUT_TOP10)
+    assert [e["stufe"] for e in out["typical"]] == list(config.STURMFLUT_TYPISCH)
+    for e in out["events"] + out["typical"]:
         assert e["series"][0][0] < e["peak"] < e["series"][-1][0]
         assert max(v for _, v in e["series"]) == e["peak_cm"]

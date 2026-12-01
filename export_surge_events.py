@@ -2,8 +2,8 @@
 
 Laedt nur die noetigen Jahre aus dem Hugging-Face-Archiv (Extra ``hf``) oder
 aus einer lokalen Parquet-Datei (``--data``, Spalten time/station/w_cm_pnp).
-Die Web-Karte zeigt damit den Scheitel eines Ereignisses, wenn man im Chart
-auf dessen Top-10-Linie klickt.
+Die Web-Karte animiert damit ein Ereignis (Scheitel -12 h ... +12 h), wenn man
+im Chart auf dessen Top-10- oder Schwellen-Linie klickt.
 
     uv sync --extra hf
     uv run python export_surge_events.py
@@ -21,7 +21,6 @@ from wasserstand_overwerder import surge_events
 from wasserstand_overwerder.config import (
     PEGELONLINE_HF_REPO,
     PLAUSIBLE_CM_PNP,
-    STURMFLUT_SCHEITEL_ZEIT,
 )
 
 
@@ -59,20 +58,22 @@ def main() -> None:
 
     # Jahr des Scheitels und ggf. Vorjahr (Ausschnitt reicht 3 Tage zurueck).
     years = set()
-    for local in STURMFLUT_SCHEITEL_ZEIT.values():
+    for local in surge_events.event_times():
         t = surge_events.peak_utc(local)
         years |= {t.year, (t - pd.Timedelta(days=4)).year}
     print(f"Lade Over fuer {sorted(years)} ...")
     s = load_over(years, args.data)
-    events = surge_events.build_events(s)
-    for e in events:
-        diff = e["peak_cm"] - e["cm"]
+    payload = surge_events.build_events(s)
+    for e in payload["events"] + payload["typical"]:
+        key = f"#{e['rank']}" if "rank" in e else e["stufe"]
         print(
-            f"  #{e['rank']} {e['label']}: Scheitel {e['peak']} {e['peak_cm']} cm "
-            f"(Liste {e['cm']:.0f}, {diff:+.0f}), {len(e['series'])} Punkte"
+            f"  {key} {e['label']}: Scheitel {e['peak']} {e['peak_cm']} cm, "
+            f"{len(e['series'])} Punkte"
         )
     out = Path(args.out)
-    out.write_text(json.dumps({"events": events}, separators=(",", ":")))
+    out.write_text(
+        json.dumps(payload, separators=(",", ":"), ensure_ascii=False), encoding="utf-8"
+    )
     print(f"-> {out} ({out.stat().st_size / 1e3:.0f} kB)")
 
 
