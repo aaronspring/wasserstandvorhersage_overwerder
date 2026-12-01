@@ -295,8 +295,10 @@ export default function Chart({
       // Top-10-Sturmflut-Marken (nur wenn per Button eingeblendet).
       const surgeLines = showSurges ? (data.surge_lines ?? []) : [];
       // BSH-Sturmflut-Klassen (Sturmflut/schwere/sehr schwere, Over-Schwellen);
-      // nur wenn per Button eingeblendet, da sie weit ueber Normaltiden liegen.
-      const sturmflutLines = showSturmflut ? (data.sturmflut_lines ?? []) : [];
+      // nur wenn per Button eingeblendet, da sie weit ueber Normaltiden liegen;
+      // im Flut-Modus immer, zur Einordnung des Ereignisses.
+      const sturmflutLines =
+        showSturmflut || flood ? (data.sturmflut_lines ?? []) : [];
       // "Wasser auf dem Gelaende"-Marke (St. Pauli NN+3,0 m -> Over cm PNP);
       // dauerhaft eingeblendet, da praktische Ueberflutungsschwelle.
       const gelaende =
