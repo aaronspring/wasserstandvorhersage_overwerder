@@ -9,13 +9,13 @@ Die Karte vergleicht für jede 2-m-Zelle den Wasserstand am Pegel Over mit der *
 
 @answer scope="Badewannenmodell mit Verbindung · ein Pegel (Over) für das ganze Vorland · Gelände DGM1 2022, ±15 cm"
 @meta locale=en
-@source doc title="INUNDATION.md: Methode und Daten" path=docs/INUNDATION.md lines=1:120
+@source doc title="INUNDATION.md: Methode und Daten" path=docs/INUNDATION.md lines=1:125
 @source spill title="inundation.spill_elevation" path=wasserstand_overwerder/inundation.py lines=197:214
 @source travel title="inundation.travel_distance" path=wasserstand_overwerder/inundation.py lines=217:244
 @source bed title="fill_riverbed und channel_mask" path=wasserstand_overwerder/inundation.py lines=147:168
 @source fillmask title="water_fill_mask (Platzhalter im DGM1)" path=wasserstand_overwerder/inundation.py lines=170:183
-@source surface title="surfaceFn: Auflauf und Ablauf" path=web/src/OverhakenMap.tsx lines=172:204
-@source pond title="pondFn: Bodenspeicher beim Auflauf" path=web/src/OverhakenMap.tsx lines=227:318
+@source surface title="surfaceFn: Auflauf und Ablauf" path=web/src/OverhakenMap.tsx lines=173:205
+@source pond title="pondFn: Bodenspeicher beim Auflauf" path=web/src/OverhakenMap.tsx lines=228:319
 @source params title="Parameter: Versickerung, Boden, Fließgeschwindigkeit" path=wasserstand_overwerder/config.py lines=249:291
 @source asset title="Karten-Asset overhaken.json (Gelände, Gebäude)" path=web/public/overhaken.json
 
@@ -46,7 +46,7 @@ Die Karte vergleicht für jede 2-m-Zelle den Wasserstand am Pegel Over mit der *
 | i-travel | Fließzeit je Zelle | Kürzester Weg vom Strom über schon nasse Zellen, geteilt durch 0,3 m/s. Median 6 min, höchstens 27 min im Kartenausschnitt.[](source:travel) | inund-flow | travel |
 | i-level | Wasserstand Over | Messung, danach Overwerder-Vorhersage, von cm über PNP in m NHN umgerechnet (PNP = −5,098 m NHN). | inund-flow | level |
 | i-rise | Auflauf mit Bodenspeicher | Die Zelle sieht den Wasserstand von vor ihrer Fließzeit. Trockener Sand schluckt erst Wasser.[](source:pond) | inund-flow | rise |
-| i-fall | Ablauf und Stauwasser | Fällt die Elbe, sinkt der Spiegel nur bis zur Überlaufhöhe. Abflusslose Mulden versickern mit 10 cm/h.[](source:surface) | inund-flow | fall |
+| i-fall | Ablauf und Stauwasser | Fällt die Elbe, sinkt der Spiegel nur bis zur Überlaufhöhe. Abflusslose Mulden behalten Stauwasser, das nur mit 1 cm/h versickert: Nach der Flut ist der Boden gesättigt.[](source:surface) | inund-flow | fall |
 | i-depth | Tiefe je Zelle | Tiefe = Spiegel − Gelände; Gebäude färben sich nach der Tiefe über ihrer Bodenhöhe. | inund-flow | depth |
 
 ## Was heißt Überlaufhöhe? {#ueberlaufhoehe}
@@ -84,7 +84,7 @@ Unter 840 cm füllen sich nur Ufer, Priel und tiefe Mulden. Die niedrigsten Hüt
 | Fließzeit im Ausschnitt | Median 6 min, 90 % unter 15 min, höchstens 27 min |
 | Versickerung beim Auflauf | 13,4 cm/h (Sand unter 5 cm Grasnarbe) |
 | Bodenspeicher | Porenraum 0,31 bis zum Grundwasser, höchstens 2 m |
-| Stauwasser in Senken | versickert mit 10 cm/h (angenommen) |
+| Stauwasser in Senken | versickert mit 1 cm/h (gesättigter Boden; vor Ort nach 12 h meist noch 10–20 cm) |
 
 Die Versickerung folgt Philip: `I(t) = S·√t + kf·t`. Wasser steht, sobald der Anstieg schneller ist als der Boden schluckt.[](source:pond) Eine Sturmflut steigt vor dem Scheitel mit 30–80 cm/h, also deutlich schneller. Der Boden zählt deshalb vor allem in den obersten 10–30 cm unter dem Scheitel: Dort versickern dünne Wasserfilme ganz.[](source:params)
 

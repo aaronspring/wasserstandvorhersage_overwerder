@@ -246,10 +246,10 @@ INUNDATION_MAP_LABELS = (
     ("Overhaken", 573420.0, 5921440.0),
     ("Hauptdeich", 573660.0, 5921330.0),
 )
-# Versickerung von Stauwasser aus Senken, m/h (0 = bleibt bis zur
-# Ueberlaufhoehe stehen). 10 cm/h: sandiges Vorland, untere Spanne fuer Sand,
-# da das Grundwasser hoch steht; angenommen, keine Messung.
-INUNDATION_DRAIN_M_PER_H = 0.10
+# Versickerung von Stauwasser aus Senken nach der Flut, m/h (0 = bleibt bis zur
+# Ueberlaufhoehe stehen). 1 cm/h: Boden gesaettigt, Grundwasser hoch; vor Ort
+# stehen nach 12 h meist noch 10-20 cm (Beobachtung, Senken im Median 26 cm).
+INUNDATION_DRAIN_M_PER_H = 0.01
 # Bodenspeicher beim Auflauf (Web-Karte): Trockener Boden schluckt erst
 # Wasser; Oberflaechenwasser steht, wenn der Anstieg die Versickerung
 # uebersteigt (docs/INUNDATION.md).

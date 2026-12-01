@@ -85,8 +85,13 @@ später voll. Grenzen: Peilung 2022, Sandbänke und Priel verlagern sich;
      der Anstieg die Versickerung übersteigt.
    * **Ablauf:** Fällt der Strom, sinkt der Spiegel einer Zelle nur bis auf ihre
      Überlaufhöhe. Was über Priele mit dem Strom verbunden ist, läuft mit der
-     Tide ab. Abflusslose Mulden behalten **Stauwasser**, das mit 10 cm/h
-     versickert (`config.INUNDATION_DRAIN_M_PER_H`, Sandboden, angenommen).
+     Tide ab. Abflusslose Mulden behalten **Stauwasser**, das mit 1 cm/h
+     versickert (`config.INUNDATION_DRAIN_M_PER_H`). Nach der Flut ist der Sand
+     gesättigt und das Grundwasser steht hoch, das Wasser kommt kaum noch nach
+     unten weg. Der Wert ist an eine Beobachtung vor Ort angepasst: In Senken
+     stehen nach 12 h meist noch 10–20 cm (Senken im Kartenausschnitt im Median
+     26 cm tief). Vorher waren 10 cm/h angenommen; damit waren sie nach knapp
+     3 h leer.
      Unter den Außenwasserstand sinkt es nicht.
    * **Formel:** Spiegel = max(Wasserstand, Überlaufhöhe − Versickerung ·
      Stunden seit dem letzten Kontakt zum Strom), Tiefe = Spiegel − Gelände.
@@ -216,7 +221,9 @@ erzeugen).
 * Es ist ein Badewannenmodell mit Verbindung und konstanter Fließgeschwindigkeit,
   ohne Durchflussmengen: Ein schmaler Durchlass füllt eine große Senke in
   Wirklichkeit langsamer. Dafür bräuchte es ein 2D-Modell (z. B. LISFLOOD-FP).
-* Die Versickerungsrate von Stauwasser ist angenommen. Die Bodenparameter
+* Die Versickerungsrate von Stauwasser (1 cm/h) ist an eine Beobachtung
+  angepasst, nicht gemessen, und konstant: Wie lange das Grundwasser nach dem
+  Windstau hoch bleibt, ändert sie je Ereignis. Die Bodenparameter
   stammen aus einem Profil von 1988 (Kennwerte, keine Messung) und einer
   Beobachtung zur Narbe; sie gelten einheitlich für das ganze Vorland.
   Eingeschlossene Luft unter der Wasserfront kann die Versickerung senken.
