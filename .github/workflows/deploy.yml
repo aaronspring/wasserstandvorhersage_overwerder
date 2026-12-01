@@ -7,7 +7,7 @@ name: Deploy
 # oefter lohnt kaum, da BSH nur wenige Male pro Tag neu rechnet.
 on:
   schedule:
-    - cron: "0 * * * *"
+    - cron: "17 * * * *"
   workflow_dispatch:
   push:
     branches: [main]
