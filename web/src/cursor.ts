@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 
 // Kleiner Store fuer den Zeitpunkt unter dem Mauszeiger im Chart (hover) und
 // die per Tippen fixierte Ablese-Linie (pinned). Die Overhaken-Karte liest ihn,
@@ -89,4 +89,16 @@ window.addEventListener("hashchange", () => setCursor({ scenario: fromHash() }))
 
 export function useAnim(): number | null {
   return useSyncExternalStore(subscribe, () => state.anim);
+}
+
+/** Ruft `fn`, wenn ein Flut-Szenario endet: zurueck in den Startzustand der App. */
+export function useScenarioEnd(fn: () => void): void {
+  const s = useScenario();
+  const prev = useRef(s);
+  const cb = useRef(fn);
+  cb.current = fn;
+  useEffect(() => {
+    if (prev.current && !s) cb.current();
+    prev.current = s;
+  }, [s]);
 }

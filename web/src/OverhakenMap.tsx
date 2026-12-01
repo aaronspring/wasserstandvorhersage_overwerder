@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { setCursor, useCursor, type Scenario } from "./cursor";
+import { setCursor, useCursor, useScenarioEnd, type Scenario } from "./cursor";
 import { FLOOD_HALF_MS, findEvent, useEvents, type Events, type SurgeEvent } from "./events";
 import { MAX_ZOOM, useZoom } from "./useZoom";
 import { fmtDateShort, fmtTime, fmtWeekday } from "./format";
@@ -671,6 +671,8 @@ export default function OverhakenMap({
   );
 
   const zoom = useZoom(frame, !!(grid && level && lv && water));
+  // Zurueck zur Vorhersage: ganze Karte wie beim Start.
+  useScenarioEnd(zoom.reset);
 
   // Ohne Luftbild im Asset (WMS beim Erzeugen nicht erreichbar) waere der
   // Satellit-Stil leer -> dann Hoehen zeigen.
@@ -801,7 +803,7 @@ export default function OverhakenMap({
                 <button
                   type="button"
                   className="chart-btn map-back"
-                  onClick={() => setCursor({ scenario: null })}
+                  onClick={() => setCursor({ scenario: null, hover: null })}
                 >
                   Zurück zur Vorhersage
                 </button>

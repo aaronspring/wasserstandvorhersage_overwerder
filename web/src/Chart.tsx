@@ -542,7 +542,7 @@ export default function Chart({
           <button
             type="button"
             className="chart-btn"
-            onClick={() => setCursor({ scenario: null })}
+            onClick={() => setCursor({ scenario: null, hover: null })}
             title="Flut-Animation beenden"
           >
             Zurück zur Vorhersage
