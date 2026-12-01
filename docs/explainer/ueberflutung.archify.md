@@ -6,7 +6,6 @@ Die Karte vergleicht für jede 2-m-Zelle den Wasserstand am Pegel Over mit der *
 - Eine Senke hinter einem Sommerdeich läuft erst voll, wenn dessen niedrigste Stelle überströmt wird.[](source:spill)
 - Trockener Sand schluckt anfangs etwa 13 cm/h; Wasser steht erst, wenn die Tide schneller steigt.[](source:pond)
 - Ab etwa 844 cm über PNP am Pegel Over erreicht Wasser die ersten Hütten (113 und 121).[](source:asset)
-- Ein Klick auf eine Schwellen- oder Top-10-Linie spielt eine echte vergangene Sturmflut als Animation ab.[](source:anim)
 
 @answer scope="Badewannenmodell mit Verbindung · ein Pegel (Over) für das ganze Vorland · Gelände DGM1 2022, ±15 cm"
 @meta locale=en
