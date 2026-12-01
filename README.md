@@ -19,11 +19,13 @@ Plan und Methodik: [PLAN_MWP.md](PLAN_MWP.md)
 
 **Sturmflut auf der Overhaken-Karte:** Fährt man mit der Maus über das
 Diagramm, zeigt die Karte rechts die berechnete Wassertiefe zum gewählten
-Zeitpunkt. Die Animation zeigt eine Demo-Sturmflut (Scheitel ≈ 906 cm über PNP,
-`export_web.py --demo --demo-surge-cm 220`): Auflaufen über die Gelände-Marke,
-Überflutung der Kolonie, Ablaufen und zurückbleibendes Stauwasser in den Senken.
+Zeitpunkt. Die Animation zeigt die Sturmflut vom **22.12.2023** (Zoltan,
+Scheitel 1061 cm über PNP am Pegel Over, ≈ NHN +5,5 m) mit der gemessenen Kurve
+aus `web/public/surge_events.json`: Auflaufen über die Gelände-Marke,
+Überflutung der Kolonie bis zum Deich, Ablaufen und zurückbleibendes Stauwasser
+in den Senken.
 
-![Animation: Demo-Sturmflut in der Web-App, links die Tidekurve mit wanderndem Zeitpunkt, rechts die Overhaken-Karte mit steigendem und wieder fallendem Wasser](docs/sturmflut_overhaken.gif)
+![Animation: Sturmflut vom 22.12.2023 in der Web-App, links die Tidekurve mit wanderndem Zeitpunkt, rechts die Overhaken-Karte mit steigendem und wieder fallendem Wasser](docs/sturmflut_overhaken.gif)
 
 ## Web-App (React-Frontend)
 
