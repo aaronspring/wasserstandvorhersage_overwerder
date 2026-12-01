@@ -20,7 +20,7 @@ Plan und Methodik: [PLAN_MWP.md](PLAN_MWP.md)
 **Sturmflut auf der Overhaken-Karte:** Fährt man mit der Maus über das
 Diagramm, zeigt die Karte rechts die berechnete Wassertiefe zum gewählten
 Zeitpunkt. Die Animation zeigt die Sturmflut vom **22.12.2023** (Zoltan,
-Scheitel 1061 cm über PNP am Pegel Over, ≈ NHN +5,5 m) mit der gemessenen Kurve
+Scheitel 1061 cm über PNP am Pegel Over, ≈ NHN +5,6 m) mit der gemessenen Kurve
 aus `web/public/surge_events.json`: Auflaufen über die Gelände-Marke,
 Überflutung der Kolonie bis zum Deich, Ablaufen und zurückbleibendes Stauwasser
 in den Senken.
