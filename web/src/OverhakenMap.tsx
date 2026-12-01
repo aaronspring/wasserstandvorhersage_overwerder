@@ -10,7 +10,8 @@ import InfoMenu, { EXPLAINERS } from "./InfoMenu";
 // Mauszeiger im Chart, sonst "jetzt"). Zelle nass, sobald das laufende Maximum des
 // Wasserstands ihre Ueberlaufhoehe erreicht; Spiegel = max(Wasserstand,
 // Ueberlaufhoehe - Versickerung seit dem letzten Kontakt zum Strom), Tiefe =
-// Spiegel - Gelaende. Stauwasser in Senken versickert also (Sandboden).
+// Spiegel - Gelaende. Stauwasser in Senken versickert also, aber langsam
+// (Boden nach der Flut gesaettigt).
 // Trockener Boden schluckt beim Auflauf zuerst Wasser: Oberflaechenwasser steht
 // erst, wenn der Anstieg die Versickerung uebersteigt (Bodenspeicher, `pondFn`).
 // Gelaende-Asset aus `inundation.py` (web/public/overhaken.json),
@@ -988,7 +989,7 @@ export default function OverhakenMap({
           fließt mit {String(a.flow_m_s ?? 0).replace(".", ",")} m/s vom Strom über schon
           nasse Flächen;
           Stauwasser in Senken versickert mit {Math.round(drainCmH)} cm/h
-          (Sandboden, angenommen).
+          (Boden nach der Flut gesättigt; Beobachtung vor Ort).
           {soil && (
             <>
               {" "}

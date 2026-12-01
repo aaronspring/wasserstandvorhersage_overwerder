@@ -181,7 +181,7 @@ cd web && npm run dev                    # Frontend lokal (data.json vorher erze
   daten-hamburg.de-Links 404); Kacheln per HTTP-Range, Cache `out/dgm1/`.
   Im ZIP fehlende Kacheln (Niedersachsen) stehen in `out/dgm1/absent.txt`.
   Extra `gelaende` ist optional und wird lazy importiert. Ausschnitt,
-  Beschriftungen, Versickerung (10 cm/h) und Fliessgeschwindigkeit (0,3 m/s)
+  Beschriftungen, Versickerung von Stauwasser (1 cm/h, Boden nach der Flut gesaettigt) und Fliessgeschwindigkeit (0,3 m/s)
   in `config.INUNDATION_*`, Bodenspeicher in `config.SOIL_*`.
   Flussbett: DGM-W 2022 der WSV (`config.DGMW_URL`, dl-de/zero-2.0) fuellt die
   Elbe-Luecke des DGM1 (`fill_riverbed`), Quelle ist nur die Rinne unter
