@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { setCursor, useCursor, useScenarioEnd, type Scenario } from "./cursor";
+import { setCursor, slug, useCursor, useScenarioEnd, type Scenario } from "./cursor";
 import { FLOOD_HALF_MS, findEvent, useEvents, type Events, type SurgeEvent } from "./events";
 import { MAX_ZOOM, useZoom } from "./useZoom";
 import { fmtDateShort, fmtTime, fmtWeekday } from "./format";
@@ -533,6 +533,7 @@ const fmtDateYear = (ms: number) =>
     .replace(",", "");
 
 interface ScenarioLevel {
+  ev: SurgeEvent;
   level: Level;
   peak: number;
   badge: string;
@@ -544,6 +545,7 @@ function scenarioLevel(s: Scenario | null, ev: Events, gaugeZero: number): Scena
   const level = e && buildEventLevel(e, gaugeZero);
   if (!e || !level) return null;
   return {
+    ev: e,
     level,
     peak: Date.parse(e.peak),
     badge: e.rank != null ? `#${e.rank} ${e.label}` : `${e.stufe}: ${e.label}`,
@@ -649,6 +651,10 @@ export default function OverhakenMap({
   const loaded = events.events.length + events.typical.length > 0;
   useEffect(() => {
     if (grid && loaded && cursor.scenario && !scen) setCursor({ scenario: null });
+    // Alter Rang-Link (#flut=1) -> Namens-Hash (#flut=2013-xaver).
+    const s = cursor.scenario;
+    if (s?.kind === "event" && scen && s.id !== slug(scen.ev.label))
+      setCursor({ scenario: { kind: "event", id: slug(scen.ev.label) } });
   }, [grid, loaded, cursor.scenario, scen]);
   // Klick (kein Ziehen/Zoomen) auf die Karte: Animation anhalten/fortsetzen.
   const downAt = useRef<{ x: number; y: number } | null>(null);

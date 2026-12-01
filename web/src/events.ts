@@ -39,12 +39,12 @@ export function useEvents(): Events {
   return ev;
 }
 
-/** Ereignis zum Szenario: Top-Sturmflut per Rang, sonst typisches der Schwelle. */
+/** Ereignis zum Szenario: Top-Sturmflut per Name (oder alter Rang), sonst typisches der Schwelle. */
 export function findEvent(s: Scenario | null, ev: Events): SurgeEvent | null {
   if (!s) return null;
   return (
     (s.kind === "event"
-      ? ev.events.find((x) => x.rank === s.rank)
+      ? ev.events.find((x) => slug(x.label) === s.id || String(x.rank) === s.id)
       : ev.typical.find((x) => x.stufe && slug(x.stufe) === slug(s.stufe))) ?? null
   );
 }

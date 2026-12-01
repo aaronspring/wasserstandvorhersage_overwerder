@@ -212,7 +212,8 @@ cd web && npm run dev                    # Frontend lokal (data.json vorher erze
   Extra `hf`; geteilt ueber `web/src/events.ts`): `events` = alle Top-10
   (`config.STURMFLUT_TOP10`), `typical` = je Schwelle ein benannter Sturm knapp
   darueber (`config.STURMFLUT_TYPISCH`); Namen nach Konvention `Jahr-Sturmname`.
-  Szenario steht im URL-Hash (`#flut=2`, `#flut=sturmflut`,
+  Szenario steht im URL-Hash (`#flut=2013-xaver` = Name klein, alte Rang-Links
+  `#flut=1` werden umgeschrieben; Schwellen `#flut=sturmflut`,
   `#flut=wasser-auf-gelaende`, auch per hashchange), darauf verlinken die Docs;
   erneuter Klick oder "Zurueck zur Vorhersage" loest es;
   Kopplung ueber `web/src/cursor.ts` (kein App-Re-Render pro Mausbewegung).

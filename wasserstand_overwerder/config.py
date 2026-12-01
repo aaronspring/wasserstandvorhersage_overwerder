@@ -125,7 +125,8 @@ STURMFLUT_SCHEITEL_CM = {
 # docs/TOP_10_STURMFLUTEN.md) und Name nach der Konvention Jahr-Sturmname
 # (deutsche Tiefnamen); fuer die Ereignis-Kurven der Overhaken-Karte
 # (export_surge_events.py -> web/public/surge_events.json) und die
-# Animations-Links der Doku (Web-App-URL mit #flut=<Rang>).
+# Animations-Links der Doku (Web-App-URL mit #flut=<Name klein>, z. B. 2013-xaver;
+# alte Rang-Links #flut=<Rang> gehen weiter).
 STURMFLUT_TOP10 = {
     1: ("2013-12-06 06:31", "2013-Xaver"),
     2: ("2022-02-19 05:41", "2022-Zeynep"),

@@ -23,6 +23,7 @@ import {
 } from "./format";
 import {
   sameScenario,
+  slug,
   setCursor,
   toggleScenario,
   useAnim,
@@ -705,7 +706,7 @@ export default function Chart({
         )}
 
         {surgeLines.map((s, i) => {
-          const sc: Scenario = { kind: "event", rank: s.rank };
+          const sc: Scenario = { kind: "event", id: slug(s.label) };
           const on = sameScenario(scenario, sc);
           return (
             <ReferenceLine
