@@ -36,9 +36,11 @@ export interface Cursor {
   hover: number | null;
   pinned: number | null;
   scenario: Scenario | null;
+  /** Zeitpunkt der Flut-Animation der Karte (ms), sonst null. */
+  anim: number | null;
 }
 
-let state: Cursor = { hover: null, pinned: null, scenario: fromHash() };
+let state: Cursor = { hover: null, pinned: null, scenario: fromHash(), anim: null };
 const listeners = new Set<() => void>();
 
 export function setCursor(patch: Partial<Cursor>): void {
@@ -46,7 +48,8 @@ export function setCursor(patch: Partial<Cursor>): void {
   if (
     next.hover === state.hover &&
     next.pinned === state.pinned &&
-    next.scenario === state.scenario
+    next.scenario === state.scenario &&
+    next.anim === state.anim
   )
     return;
   if (next.scenario !== state.scenario) toHash(next.scenario);
@@ -78,4 +81,12 @@ export function toggleScenario(s: Scenario): void {
 /** Nur das Szenario (rendert nicht bei jeder Mausbewegung neu). */
 export function useScenario(): Scenario | null {
   return useSyncExternalStore(subscribe, () => state.scenario);
+}
+
+/** Nur der Animationszeitpunkt (Chart-Linie im Flut-Modus). */
+// Link mit anderem #flut=... in einem schon offenen Tab: ohne Reload nachziehen.
+window.addEventListener("hashchange", () => setCursor({ scenario: fromHash() }));
+
+export function useAnim(): number | null {
+  return useSyncExternalStore(subscribe, () => state.anim);
 }

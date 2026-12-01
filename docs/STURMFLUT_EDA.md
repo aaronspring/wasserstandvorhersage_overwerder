@@ -90,13 +90,13 @@ Damit werden die St.-Pauli-Definitionsschwellen auf den Pegel Over übersetzt:
 
 | Stufe | St. Pauli | **Over [cm ü. PNP]** | typisches Ereignis (Animation) |
 |---|---|---|---|
-| Wasser auf dem Gelände | NN + 3,0 m | **≈ 834** | [26.03.2023, 834 cm](https://aaronspring.github.io/wasserstandvorhersage_overwerder/#flut=wasser-auf-gelaende) |
-| Sturmflut | NN + 3,59 m | **≈ 888** | [27.01.2024, 889 cm](https://aaronspring.github.io/wasserstandvorhersage_overwerder/#flut=sturmflut) |
-| schwere Sturmflut | NN + 4,59 m | **≈ 979** | [15.01.2024, 983 cm](https://aaronspring.github.io/wasserstandvorhersage_overwerder/#flut=schwere-sturmflut) |
-| sehr schwere Sturmflut | NN + 5,59 m | **≈ 1069** | [Zeynep 19.02.2022, 1110 cm](https://aaronspring.github.io/wasserstandvorhersage_overwerder/#flut=sehr-schwere-sturmflut) |
+| Wasser auf dem Gelände | NN + 3,0 m | **≈ 834** | [2018-Friederike, 845 cm](https://aaronspring.github.io/wasserstandvorhersage_overwerder/#flut=wasser-auf-gelaende) |
+| Sturmflut | NN + 3,59 m | **≈ 888** | [2024-Jitka, 912 cm](https://aaronspring.github.io/wasserstandvorhersage_overwerder/#flut=sturmflut) |
+| schwere Sturmflut | NN + 4,59 m | **≈ 979** | [2020-Sabine, 996 cm](https://aaronspring.github.io/wasserstandvorhersage_overwerder/#flut=schwere-sturmflut) |
+| sehr schwere Sturmflut | NN + 5,59 m | **≈ 1069** | [2022-Zeynep, 1110 cm](https://aaronspring.github.io/wasserstandvorhersage_overwerder/#flut=sehr-schwere-sturmflut) |
 
-Die Links spielen auf der Overhaken-Karte der Web-App ein echtes Ereignis knapp
-über der jeweiligen Schwelle ab (Scheitel ± 12 h; `config.STURMFLUT_TYPISCH`);
+Die Links spielen auf der Overhaken-Karte der Web-App einen benannten Sturm
+knapp über der jeweiligen Schwelle ab (Scheitel ± 12 h; `config.STURMFLUT_TYPISCH`);
 im Diagramm startet dieselbe Animation ein Klick auf die Schwellen-Linie.
 
 (Konstanten & Anker in `config.py`: `ST_PAULI_*`, `WASSER_AUF_GELAENDE_NN_M`,

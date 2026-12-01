@@ -71,7 +71,9 @@ def main() -> None:
             f"{len(e['series'])} Punkte"
         )
     out = Path(args.out)
-    out.write_text(json.dumps(payload, separators=(",", ":"), ensure_ascii=False))
+    out.write_text(
+        json.dumps(payload, separators=(",", ":"), ensure_ascii=False), encoding="utf-8"
+    )
     print(f"-> {out} ({out.stat().st_size / 1e3:.0f} kB)")
 
 

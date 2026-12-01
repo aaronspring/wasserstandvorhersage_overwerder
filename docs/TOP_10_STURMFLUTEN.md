@@ -44,8 +44,9 @@ sich mit den dokumentierten Rekordwasserständen der Tideelbe.
 
 **Animation:** Der Link öffnet die Web-App; die Overhaken-Karte spielt die
 gemessene Over-Kurve von 12 h vor bis 12 h nach dem Scheitel ab (Klick auf die
-Karte hält an bzw. spielt weiter). Dieselbe Animation startet ein Klick auf die
-Top-10-Linie im Diagramm.
+Karte hält an bzw. spielt weiter); das Diagramm zeigt dazu die Messkurve mit
+der laufenden Zeitmarke. Für die im Diagramm eingezeichneten Ränge (1, 3, 5, 10)
+startet auch ein Klick auf die Top-10-Linie die Animation.
 
 Sturmnamen sind, wo ein Artikel existiert, mit der deutschen Wikipedia verlinkt.
 Für die Ereignisse ohne eigenständigen Artikel (Dezember 2023 / Zoltan-Pia,

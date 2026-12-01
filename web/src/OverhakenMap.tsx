@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { setCursor, slug, useCursor, type Scenario } from "./cursor";
+import { setCursor, useCursor, type Scenario } from "./cursor";
+import { FLOOD_HALF_MS, findEvent, useEvents, type Events, type SurgeEvent } from "./events";
 import { MAX_ZOOM, useZoom } from "./useZoom";
 import { fmtDateShort, fmtTime, fmtWeekday } from "./format";
 import type { Payload, Point } from "./types";
@@ -18,23 +19,12 @@ import InfoMenu, { EXPLAINERS } from "./InfoMenu";
 // Methodik in docs/INUNDATION.md.
 
 const ASSET_URL = `${import.meta.env.BASE_URL}overhaken.json`;
-// Over-Kurven der Top-Sturmfluten und je Schwelle eines typischen Ereignisses
-// (export_surge_events.py), cm ueber PNP.
-const EVENTS_URL = `${import.meta.env.BASE_URL}surge_events.json`;
 // Animation: Scheitel -12 h ... +12 h in 10-min-Schritten, 144 Bilder in ~15 s,
 // dann von vorn.
-const ANIM_HALF_MS = 12 * 3600_000;
+const ANIM_HALF_MS = FLOOD_HALF_MS;
 const ANIM_STEP_MS = 10 * 60_000;
 const ANIM_TICK_MS = 100;
 
-interface SurgeEvent {
-  rank?: number;
-  stufe?: string;
-  label: string;
-  peak: string;
-  peak_cm: number;
-  series: Point[];
-}
 const LAND = 0;
 const RIVER = 1;
 const MAX_DEPTH_CM = 250;
@@ -548,18 +538,9 @@ interface ScenarioLevel {
   badge: string;
 }
 
-interface Events {
-  events: SurgeEvent[];
-  typical: SurgeEvent[];
-}
-
 // Top-Sturmflut bzw. typisches echtes Ereignis der Schwelle: Over-Messkurve.
 function scenarioLevel(s: Scenario | null, ev: Events, gaugeZero: number): ScenarioLevel | null {
-  if (!s) return null;
-  const e =
-    s.kind === "event"
-      ? ev.events.find((x) => x.rank === s.rank)
-      : ev.typical.find((x) => x.stufe && slug(x.stufe) === slug(s.stufe));
+  const e = findEvent(s, ev);
   const level = e && buildEventLevel(e, gaugeZero);
   if (!e || !level) return null;
   return {
@@ -609,15 +590,7 @@ export default function OverhakenMap({
       .catch(() => setMissing(true));
   }, []);
 
-  const [events, setEvents] = useState<Events>({ events: [], typical: [] });
-  useEffect(() => {
-    fetch(EVENTS_URL)
-      .then((r) => (r.ok ? r.json() : {}))
-      .then((j: Partial<Events>) =>
-        setEvents({ events: j.events ?? [], typical: j.typical ?? [] }),
-      )
-      .catch(() => {});
-  }, []);
+  const events = useEvents();
 
   // Klick auf eine Sturmflut-/Schwellen-Linie im Chart: Ereigniskurve statt der
   // Vorhersage, animiert um den Scheitel; Klick auf die Karte haelt an/spielt weiter.
@@ -646,28 +619,40 @@ export default function OverhakenMap({
       : cursor.hover != null
         ? "hover"
         : "now";
-  const [anim, setAnim] = useState<number | null>(null);
+  // Animationszeitpunkt samt Ereignis (Scheitel), damit beim Wechsel kein Bild
+  // mit der Zeit des alten Ereignisses auf der neuen Kurve entsteht.
+  const [anim, setAnim] = useState<{ peak: number; t: number } | null>(null);
   const [playing, setPlaying] = useState(true);
   useEffect(() => {
-    setAnim(scen ? scen.peak - ANIM_HALF_MS : null);
-    setPlaying(true);
+    // Bei reduzierter Bewegung angehalten starten (Abspielen per Button).
+    setPlaying(!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
   }, [scen]);
   useEffect(() => {
     if (!scen || !playing) return;
+    const lo = scen.peak - ANIM_HALF_MS;
+    const hi = scen.peak + ANIM_HALF_MS;
     const id = setInterval(
       () =>
-        setAnim((t) =>
-          t == null || t + ANIM_STEP_MS > scen.peak + ANIM_HALF_MS
-            ? scen.peak - ANIM_HALF_MS
-            : t + ANIM_STEP_MS,
-        ),
+        setAnim((a) => {
+          const t = a?.peak === scen.peak ? a.t + ANIM_STEP_MS : lo;
+          return { peak: scen.peak, t: t > hi ? lo : t };
+        }),
       ANIM_TICK_MS,
     );
     return () => clearInterval(id);
   }, [scen, playing]);
+  const animT = scen ? (anim?.peak === scen.peak ? anim.t : scen.peak - ANIM_HALF_MS) : null;
+  // Animationszeitpunkt fuer die senkrechte Linie im Chart.
+  useEffect(() => setCursor({ anim: animT }), [animT]);
+  // Hash ohne passendes Ereignis (#flut=11, Tippfehler): Szenario loesen statt
+  // still die Vorhersage mit einem toten Szenario zu zeigen.
+  const loaded = events.events.length + events.typical.length > 0;
+  useEffect(() => {
+    if (grid && loaded && cursor.scenario && !scen) setCursor({ scenario: null });
+  }, [grid, loaded, cursor.scenario, scen]);
   // Klick (kein Ziehen/Zoomen) auf die Karte: Animation anhalten/fortsetzen.
   const downAt = useRef<{ x: number; y: number } | null>(null);
-  const when = scen ? (anim ?? scen.peak) : (cursor.pinned ?? cursor.hover ?? clock);
+  const when = animT ?? cursor.pinned ?? cursor.hover ?? clock;
 
   // Mauszeiger ueber der Karte: Position in % des Rahmens (fuer die Anzeige)
   // und in % der (gezoomten) Karte (ax/ay, fuer die Rasterzelle).
@@ -803,8 +788,16 @@ export default function OverhakenMap({
             <span className={`map-src map-src-${source}`}>{label}</span>
             {scen ? (
               <>
-                {fmtDateYear(lv.at)} Uhr · {Math.round(overCm)} cm · Messung ·{" "}
-                {playing ? "Klick auf die Karte hält an" : "angehalten, Klick spielt weiter"}{" "}
+                {fmtDateYear(lv.at)} Uhr · {Math.round(overCm)} cm · Messung{" "}
+                <button
+                  type="button"
+                  className="chart-btn map-back"
+                  aria-pressed={!playing}
+                  title="Auch per Klick auf die Karte"
+                  onClick={() => setPlaying((p) => !p)}
+                >
+                  {playing ? "Anhalten" : "Abspielen"}
+                </button>
                 <button
                   type="button"
                   className="chart-btn map-back"

@@ -116,35 +116,36 @@ STURMFLUT_DOC_URL = f"{GITHUB_REPO_URL}/blob/main/{STURMFLUT_DOC}"
 STURMFLUT_EDA_DOC = "docs/STURMFLUT_EDA.md"
 STURMFLUT_EDA_DOC_URL = f"{GITHUB_REPO_URL}/blob/main/{STURMFLUT_EDA_DOC}"
 STURMFLUT_SCHEITEL_CM = {
-    1: (1114, "Xaver 2013"),
-    3: (1067, "Tilo 2007"),
-    5: (1060, "Dez. 2023"),
-    10: (1008, "Emma 2008"),
+    1: (1114, "2013-Xaver"),
+    3: (1067, "2007-Tilo"),
+    5: (1060, "2023-Zoltan"),
+    10: (1008, "2008-Emma"),
 }
 # Alle Top-10-Ereignisse mit Scheitelzeit (gesetzliche Zeit Europe/Berlin, aus
-# docs/TOP_10_STURMFLUTEN.md) und Kurzname; fuer die Ereignis-Kurven der
-# Overhaken-Karte (export_surge_events.py -> web/public/surge_events.json) und
-# die Animations-Links der Doku (Web-App-URL mit #flut=<Rang>).
+# docs/TOP_10_STURMFLUTEN.md) und Name nach der Konvention Jahr-Sturmname
+# (deutsche Tiefnamen); fuer die Ereignis-Kurven der Overhaken-Karte
+# (export_surge_events.py -> web/public/surge_events.json) und die
+# Animations-Links der Doku (Web-App-URL mit #flut=<Rang>).
 STURMFLUT_TOP10 = {
-    1: ("2013-12-06 06:31", "Xaver 2013"),
-    2: ("2022-02-19 05:41", "Zeynep 2022"),
-    3: ("2007-11-09 15:51", "Tilo 2007"),
-    4: ("2017-10-29 09:38", "Herwart 2017"),
-    5: ("2023-12-22 11:05", "Dez. 2023"),
-    6: ("2002-01-29 04:01", "Jan. 2002"),
-    7: ("2000-01-30 09:54", "Jan. 2000"),
-    8: ("2015-01-11 07:25", "Felix/Elon 2015"),
-    9: ("2022-01-30 00:49", "Nadia 2022"),
-    10: ("2008-03-01 19:50", "Emma 2008"),
+    1: ("2013-12-06 06:31", "2013-Xaver"),
+    2: ("2022-02-19 05:41", "2022-Zeynep"),
+    3: ("2007-11-09 15:51", "2007-Tilo"),
+    4: ("2017-10-29 09:38", "2017-Herwart"),
+    5: ("2023-12-22 11:05", "2023-Zoltan"),
+    6: ("2002-01-29 04:01", "2002-Jennifer"),
+    7: ("2000-01-30 09:54", "2000-Kerstin"),
+    8: ("2015-01-11 07:25", "2015-Felix"),
+    9: ("2022-01-30 00:49", "2022-Nadia"),
+    10: ("2008-03-01 19:50", "2008-Emma"),
 }
 # Ein echtes, typisches Ereignis je Schwelle (Klick auf die Linie im Chart bzw.
-# #flut=<Schluessel>): der Over-Scheitel knapp ueber der Schwelle, bevorzugt
-# juengst (Archiv-Auswertung tidal_highs, Over 2000-2026).
+# #flut=<Schluessel>): ein benannter Sturm mit Over-Scheitel knapp ueber der
+# Schwelle (Archiv-Auswertung tidal_highs, Over 2000-2026).
 STURMFLUT_TYPISCH = {
-    "Wasser auf Gelände": ("2023-03-26 08:24", "März 2023"),
-    "Sturmflut": ("2024-01-27 05:02", "Jan. 2024"),
-    "schwere Sturmflut": ("2024-01-15 06:56", "Jan. 2024"),
-    "sehr schwere Sturmflut": ("2022-02-19 05:41", "Zeynep 2022"),
+    "Wasser auf Gelände": ("2018-01-18 05:03", "2018-Friederike"),  # 845 cm
+    "Sturmflut": ("2024-01-24 16:30", "2024-Jitka"),  # 912 cm
+    "schwere Sturmflut": ("2020-02-10 17:20", "2020-Sabine"),  # 996 cm
+    "sehr schwere Sturmflut": ("2022-02-19 05:41", "2022-Zeynep"),  # 1110 cm
 }
 # Ausschnitt je Ereignis: so lange vor dem Scheitel, dass Vortiden und
 # Versickerung in der Karte stimmen; danach so lang, dass die Animation

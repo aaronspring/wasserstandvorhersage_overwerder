@@ -36,9 +36,11 @@ def test_event_series_window_and_exact_peak():
     out, t_max, v_max = surge_events.event_series(s, peak + pd.Timedelta(minutes=20))
     assert t_max == peak and abs(v_max - 1100.0) < 1e-6
     assert out.max() == v_max and out.idxmax() == peak
-    assert out.index[0] >= peak + pd.Timedelta(minutes=20) - pd.Timedelta(hours=72)
+    # Fenster um den gemessenen Scheitel, nicht um die Listen-Zeit: die
+    # Animation (Scheitel +-12 h) reicht sonst ueber das Kurvenende hinaus.
     after = pd.Timedelta(hours=config.SURGE_EVENT_AFTER_H)
-    assert out.index[-1] <= peak + pd.Timedelta(minutes=20) + after
+    assert out.index[0] >= peak - pd.Timedelta(hours=config.SURGE_EVENT_BEFORE_H)
+    assert peak + after - pd.Timedelta(minutes=10) <= out.index[-1] <= peak + after
     assert out.index.is_monotonic_increasing and out.index.is_unique
 
 

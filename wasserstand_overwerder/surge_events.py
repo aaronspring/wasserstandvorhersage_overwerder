@@ -40,19 +40,18 @@ def event_series(
     ``s``: minuetliche Over-Reihe (cm ueber PNP, tz-aware UTC). Rueckgabe:
     (Reihe, Scheitelzeit, Scheitelwert); der Scheitel ist das Maximum innerhalb
     ``PEAK_TOLERANCE`` um ``peak`` und bleibt als eigener Stuetzpunkt erhalten,
-    damit das Mitteln ihn nicht abflacht.
+    damit das Mitteln ihn nicht abflacht. Das Fenster liegt um den gemessenen
+    Scheitel (die Karte animiert Scheitel +-12 h).
     """
-    win = s[
-        (s.index >= peak - pd.Timedelta(hours=before_h))
-        & (s.index <= peak + pd.Timedelta(hours=after_h))
-    ]
-    near = win[
-        (win.index >= peak - PEAK_TOLERANCE) & (win.index <= peak + PEAK_TOLERANCE)
-    ]
+    near = s[(s.index >= peak - PEAK_TOLERANCE) & (s.index <= peak + PEAK_TOLERANCE)]
     if near.empty:
         raise ValueError(f"Keine Werte um den Scheitel {peak}")
     t_max = near.idxmax()
     v_max = float(near.max())
+    win = s[
+        (s.index >= t_max - pd.Timedelta(hours=before_h))
+        & (s.index <= t_max + pd.Timedelta(hours=after_h))
+    ]
     out = win.resample(STEP, origin="start").mean().dropna()
     out = out[
         (out.index < t_max - pd.Timedelta(minutes=5))

@@ -21,7 +21,15 @@ import {
   fmtTime,
   fmtWeekday,
 } from "./format";
-import { sameScenario, setCursor, toggleScenario, useScenario, type Scenario } from "./cursor";
+import {
+  sameScenario,
+  setCursor,
+  toggleScenario,
+  useAnim,
+  useScenario,
+  type Scenario,
+} from "./cursor";
+import { FLOOD_HALF_MS, findEvent, useEvents, type SurgeEvent } from "./events";
 import InfoMenu, { EXPLAINERS } from "./InfoMenu";
 import { moonPhase } from "./moon";
 import type { Colors } from "./theme";
@@ -190,8 +198,16 @@ function moonMarks(x0: number, x1: number, now: number): MoonMark[] {
   return out;
 }
 
+// Flut-Modus: statt Messung + Vorhersage nur die gemessene Over-Kurve des
+// gewaehlten Ereignisses (Scheitel +-12 h), passend zur Karten-Animation.
+function floodPayload(data: Payload, ev: SurgeEvent): Payload {
+  const peak = Date.parse(ev.peak);
+  const over = ev.series.filter(([t]) => Math.abs(Date.parse(t) - peak) <= FLOOD_HALF_MS);
+  return { ...data, series: { over } };
+}
+
 export default function Chart({
-  data,
+  data: raw,
   colors,
   hidden,
   showSurges = false,
@@ -213,6 +229,16 @@ export default function Chart({
   const [pinned, setPinned] = useState<number | null>(null);
   // Aktive Sturmflut-Linie (Ereignis/Szenario der Karte) hervorheben.
   const scenario = useScenario();
+  const events = useEvents();
+  const flood = useMemo(() => findEvent(scenario, events), [scenario, events]);
+  const data = useMemo(() => (flood ? floodPayload(raw, flood) : raw), [raw, flood]);
+  // Zeitpunkt der Karten-Animation (senkrechte Linie statt "jetzt").
+  const anim = useAnim();
+  // Zoom/Ablese-Linie gehoeren zum alten Zeitraum -> beim Wechsel loesen.
+  useEffect(() => {
+    setZoom(null);
+    setPinned(null);
+  }, [flood]);
   // Zeigertyp der letzten Eingabe: Nur echte Maus-Bewegungen setzen den
   // Hover-Zeitpunkt der Karte. Auf Touch fehlt ein mouseleave, ein Tippen
   // wuerde den Hover sonst dauerhaft festhalten (Tippen fixiert per pinned).
@@ -281,9 +307,9 @@ export default function Chart({
       // vorhandenen Daten begrenzt). Zoom übersteuert diesen Ausschnitt.
       // "jetzt" = laufende Client-Zeit, auf den Datenbereich geklemmt, damit
       // die Linie auch bei veralteter data.json noch am Datenrand sichtbar ist.
-      const nowT = Math.min(Math.max(clock, xMin), xMax);
-      const dfltLo = Math.max(xMin, nowT - DEFAULT_BACK);
-      const dfltHi = Math.min(xMax, nowT + DEFAULT_FWD);
+      const nowT = flood ? Date.parse(flood.peak) : Math.min(Math.max(clock, xMin), xMax);
+      const dfltLo = flood ? xMin : Math.max(xMin, nowT - DEFAULT_BACK);
+      const dfltHi = flood ? xMax : Math.min(xMax, nowT + DEFAULT_FWD);
       const zoomed = zoom !== null;
       const [x0, x1] = zoom ?? [dfltLo, dfltHi];
 
@@ -395,7 +421,7 @@ export default function Chart({
         brushEnd: be,
         atFull,
       };
-    }, [data, narrow, hidden, zoom, showSurges, showSturmflut, clock]);
+    }, [data, flood, narrow, hidden, zoom, showSurges, showSturmflut, clock]);
 
   const fcStart = Date.parse(data.forecast_start);
 
@@ -512,7 +538,16 @@ export default function Chart({
     >
       <div className="chart-controls">
         <InfoMenu className="chart-info" explainer={EXPLAINERS.modell} />
-        {!atFull && (
+        {flood ? (
+          <button
+            type="button"
+            className="chart-btn"
+            onClick={() => setCursor({ scenario: null })}
+            title="Flut-Animation beenden"
+          >
+            Zurück zur Vorhersage
+          </button>
+        ) : !atFull && (
           <button
             type="button"
             className="chart-btn"
@@ -718,28 +753,47 @@ export default function Chart({
           );
         })}
 
-        <ReferenceLine
-          x={fcStart}
-          stroke={colors.forecast}
-          strokeDasharray="4 4"
-          label={{
-            value: "Vorhersagebeginn",
-            position: "insideBottomLeft",
-            fill: colors.forecast,
-            fontSize: 10,
-          }}
-        />
-        <ReferenceLine
-          x={now}
-          stroke={colors.now}
-          strokeWidth={1.5}
-          label={{
-            value: "jetzt",
-            position: "insideTopRight",
-            fill: colors.now,
-            fontSize: 11,
-          }}
-        />
+        {!flood && (
+          <ReferenceLine
+            x={fcStart}
+            stroke={colors.forecast}
+            strokeDasharray="4 4"
+            label={{
+              value: "Vorhersagebeginn",
+              position: "insideBottomLeft",
+              fill: colors.forecast,
+              fontSize: 10,
+            }}
+          />
+        )}
+        {flood ? (
+          anim != null && (
+            <ReferenceLine
+              x={anim}
+              stroke={colors.now}
+              strokeWidth={1.5}
+              ifOverflow="hidden"
+              label={{
+                value: fmtDateTime(anim),
+                position: "insideTopRight",
+                fill: colors.now,
+                fontSize: 11,
+              }}
+            />
+          )
+        ) : (
+          <ReferenceLine
+            x={now}
+            stroke={colors.now}
+            strokeWidth={1.5}
+            label={{
+              value: "jetzt",
+              position: "insideTopRight",
+              fill: colors.now,
+              fontSize: 11,
+            }}
+          />
+        )}
 
         {visible.map((m) => (
           <Line
