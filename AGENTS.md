@@ -114,7 +114,8 @@ cd web && npm run dev                    # Frontend lokal (data.json vorher erze
   `docs/STURMFLUT_EDA.md`; Web-Chart zeigt die Gelaende-Linie
   (`WASSER_AUF_GELAENDE_OVER_CM`) dauerhaft und die BSH-Klassen-Schwellen
   (`STURMFLUT_STUFEN_OVER_CM`: Sturmflut/schwere/sehr schwere) per Legenden-
-  Toggle „Sturmflut-Stufen" (Default aus, da weit ueber Normaltide).
+  Toggle „Sturmflut-Stufen" (Default aus, da weit ueber Normaltide; im
+  Flut-Modus immer an).
 - **Mondphasen-Leiste:** ueber dem Chart laeuft eine zweite X-Achse
   (`xAxisId="moon"` in `web/src/Chart.tsx`) mit je einem Emoji pro sichtbarem
   Kalendertag, gesetzt in die Mitte des sichtbaren Tagesanteils; der Tag mit
