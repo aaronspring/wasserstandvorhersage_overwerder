@@ -6,9 +6,10 @@ import { useEffect, useRef, useSyncExternalStore } from "react";
 // Klick auf eine Top-Sturmflut- bzw. Schwellen-Linie (Gelaende, Sturmflut-
 // Stufen) im Chart: die Karte animiert dann das Ereignis bzw. ein typisches
 // echtes Ereignis der Schwelle, bis dieselbe Linie erneut geklickt wird.
-// Spiegelt sich im URL-Hash (#flut=2, #flut=sturmflut), damit die Doku
-// direkt auf eine Animation verlinken kann.
-export type Scenario = { kind: "event"; rank: number } | { kind: "level"; stufe: string };
+// Spiegelt sich im URL-Hash (#flut=2013-xaver, #flut=sturmflut), damit die Doku
+// direkt auf eine Animation verlinken kann. Ereignisse heissen nach ihrem
+// Namen (slug von "2013-Xaver"); alte Rang-Links (#flut=1) gehen weiter.
+export type Scenario = { kind: "event"; id: string } | { kind: "level"; stufe: string };
 
 /** "Wasser auf Gelände" -> "wasser-auf-gelaende" (Hash und Vergleich). */
 export const slug = (stufe: string) =>
@@ -22,13 +23,11 @@ export const slug = (stufe: string) =>
 function fromHash(): Scenario | null {
   const m = /flut=([\w-]+)/.exec(window.location.hash);
   if (!m) return null;
-  return /^\d+$/.test(m[1])
-    ? { kind: "event", rank: Number(m[1]) }
-    : { kind: "level", stufe: m[1] };
+  return /^\d/.test(m[1]) ? { kind: "event", id: m[1] } : { kind: "level", stufe: m[1] };
 }
 
 function toHash(s: Scenario | null): void {
-  const h = s ? `#flut=${s.kind === "event" ? s.rank : slug(s.stufe)}` : "";
+  const h = s ? `#flut=${s.kind === "event" ? s.id : slug(s.stufe)}` : "";
   history.replaceState(null, "", h || window.location.pathname + window.location.search);
 }
 
@@ -68,7 +67,7 @@ export function useCursor(): Cursor {
 
 export function sameScenario(a: Scenario | null, b: Scenario | null): boolean {
   if (!a || !b) return a === b;
-  if (a.kind === "event" && b.kind === "event") return a.rank === b.rank;
+  if (a.kind === "event" && b.kind === "event") return a.id === b.id;
   if (a.kind === "level" && b.kind === "level") return slug(a.stufe) === slug(b.stufe);
   return false;
 }

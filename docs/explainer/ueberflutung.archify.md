@@ -97,7 +97,7 @@ Je Schwelle steht ein benannter Sturm, dessen Scheitel am Pegel Over knapp über
 | schwere Sturmflut (979 cm) | 2020-Sabine | 996 cm | [abspielen](https://aaronspring.github.io/wasserstandvorhersage_overwerder/#flut=schwere-sturmflut) |
 | sehr schwere Sturmflut (1069 cm) | 2022-Zeynep | 1110 cm | [abspielen](https://aaronspring.github.io/wasserstandvorhersage_overwerder/#flut=sehr-schwere-sturmflut) |
 
-Die zehn höchsten Sturmfluten seit 2000 lassen sich ebenso abspielen, von [2013-Xaver](https://aaronspring.github.io/wasserstandvorhersage_overwerder/#flut=1) bis [2008-Emma](https://aaronspring.github.io/wasserstandvorhersage_overwerder/#flut=10); die Liste mit allen Links steht in `docs/TOP_10_STURMFLUTEN.md`.
+Die zehn höchsten Sturmfluten seit 2000 lassen sich ebenso abspielen, von [2013-Xaver](https://aaronspring.github.io/wasserstandvorhersage_overwerder/#flut=2013-xaver) bis [2008-Emma](https://aaronspring.github.io/wasserstandvorhersage_overwerder/#flut=2008-emma); die Liste mit allen Links steht in `docs/TOP_10_STURMFLUTEN.md`.
 
 ## Warum steht das Wasser nicht sofort überall? {#verzoegerung}
 
