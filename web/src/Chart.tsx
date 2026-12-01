@@ -399,9 +399,10 @@ export default function Chart({
 
   const fcStart = Date.parse(data.forecast_start);
 
-  // Sturmflut-Linien anklickbar: Karte springt zum Scheitel (Top-Sturmflut) bzw.
-  // zum Szenario (Stufe); erneuter Klick loest es. mousedown/touchstart nicht
+  // Sturmflut-Linien anklickbar: Karte animiert das Ereignis (Top-Sturmflut) bzw.
+  // ein typisches Ereignis der Schwelle; erneuter Klick loest es. mousedown/touchstart nicht
   // an den Chart weiterreichen, sonst setzt derselbe Klick die Ablese-Linie.
+  const GELAENDE: Scenario = { kind: "level", stufe: "Wasser auf Gelände" };
   const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
   const clickProps = (s: Scenario) => ({
     onMouseDown: stop,
@@ -650,7 +651,10 @@ export default function Chart({
             strokeWidth={1.5}
             strokeDasharray="6 3"
             ifOverflow={zoomed ? "hidden" : "extendDomain"}
+            shape={hitShape(GELAENDE, sameScenario(scenario, GELAENDE))}
             label={{
+              ...clickProps(GELAENDE),
+              fontWeight: sameScenario(scenario, GELAENDE) ? 700 : 400,
               value: `Wasser auf Gelände ${Math.round(gelaende)}`,
               // oberhalb der Linie (insideBottom = ueber der Linie bei
               // horizontaler ReferenceLine, viewBox-Hoehe 0); linksbuendig, um
@@ -689,7 +693,7 @@ export default function Chart({
         })}
 
         {sturmflutLines.map((s) => {
-          const sc: Scenario = { kind: "level", stufe: s.stufe, cm: s.cm };
+          const sc: Scenario = { kind: "level", stufe: s.stufe };
           const on = sameScenario(scenario, sc);
           return (
             <ReferenceLine

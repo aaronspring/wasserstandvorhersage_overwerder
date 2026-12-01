@@ -88,12 +88,16 @@ Over[cm PNP] ≈ 0,91 · StPauli[cm PNP] + 108      (R² = 0,996, n = 4)
 
 Damit werden die St.-Pauli-Definitionsschwellen auf den Pegel Over übersetzt:
 
-| Stufe | St. Pauli | **Over [cm ü. PNP]** |
-|---|---|---|
-| Wasser auf dem Gelände | NN + 3,0 m | **≈ 834** |
-| Sturmflut | NN + 3,59 m | **≈ 888** |
-| schwere Sturmflut | NN + 4,59 m | **≈ 979** |
-| sehr schwere Sturmflut | NN + 5,59 m | **≈ 1069** |
+| Stufe | St. Pauli | **Over [cm ü. PNP]** | typisches Ereignis (Animation) |
+|---|---|---|---|
+| Wasser auf dem Gelände | NN + 3,0 m | **≈ 834** | [26.03.2023, 834 cm](https://aaronspring.github.io/wasserstandvorhersage_overwerder/#flut=wasser-auf-gelaende) |
+| Sturmflut | NN + 3,59 m | **≈ 888** | [27.01.2024, 889 cm](https://aaronspring.github.io/wasserstandvorhersage_overwerder/#flut=sturmflut) |
+| schwere Sturmflut | NN + 4,59 m | **≈ 979** | [15.01.2024, 983 cm](https://aaronspring.github.io/wasserstandvorhersage_overwerder/#flut=schwere-sturmflut) |
+| sehr schwere Sturmflut | NN + 5,59 m | **≈ 1069** | [Zeynep 19.02.2022, 1110 cm](https://aaronspring.github.io/wasserstandvorhersage_overwerder/#flut=sehr-schwere-sturmflut) |
+
+Die Links spielen auf der Overhaken-Karte der Web-App ein echtes Ereignis knapp
+über der jeweiligen Schwelle ab (Scheitel ± 12 h; `config.STURMFLUT_TYPISCH`);
+im Diagramm startet dieselbe Animation ein Klick auf die Schwellen-Linie.
 
 (Konstanten & Anker in `config.py`: `ST_PAULI_*`, `WASSER_AUF_GELAENDE_NN_M`,
 `ST_PAULI_ANKER_NN_M`; Fit in `sturmflut.align_to_stpauli`.)

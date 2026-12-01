@@ -121,19 +121,36 @@ STURMFLUT_SCHEITEL_CM = {
     5: (1060, "Dez. 2023"),
     10: (1008, "Emma 2008"),
 }
-# Scheitelzeitpunkte dazu (gesetzliche Zeit Europe/Berlin, aus
-# docs/TOP_10_STURMFLUTEN.md); fuer die Ereignis-Kurven der Overhaken-Karte
-# (export_surge_events.py -> web/public/surge_events.json).
-STURMFLUT_SCHEITEL_ZEIT = {
-    1: "2013-12-06 06:31",
-    3: "2007-11-09 15:51",
-    5: "2023-12-22 11:05",
-    10: "2008-03-01 19:50",
+# Alle Top-10-Ereignisse mit Scheitelzeit (gesetzliche Zeit Europe/Berlin, aus
+# docs/TOP_10_STURMFLUTEN.md) und Kurzname; fuer die Ereignis-Kurven der
+# Overhaken-Karte (export_surge_events.py -> web/public/surge_events.json) und
+# die Animations-Links der Doku (Web-App-URL mit #flut=<Rang>).
+STURMFLUT_TOP10 = {
+    1: ("2013-12-06 06:31", "Xaver 2013"),
+    2: ("2022-02-19 05:41", "Zeynep 2022"),
+    3: ("2007-11-09 15:51", "Tilo 2007"),
+    4: ("2017-10-29 09:38", "Herwart 2017"),
+    5: ("2023-12-22 11:05", "Dez. 2023"),
+    6: ("2002-01-29 04:01", "Jan. 2002"),
+    7: ("2000-01-30 09:54", "Jan. 2000"),
+    8: ("2015-01-11 07:25", "Felix/Elon 2015"),
+    9: ("2022-01-30 00:49", "Nadia 2022"),
+    10: ("2008-03-01 19:50", "Emma 2008"),
+}
+# Ein echtes, typisches Ereignis je Schwelle (Klick auf die Linie im Chart bzw.
+# #flut=<Schluessel>): der Over-Scheitel knapp ueber der Schwelle, bevorzugt
+# juengst (Archiv-Auswertung tidal_highs, Over 2000-2026).
+STURMFLUT_TYPISCH = {
+    "Wasser auf Gelände": ("2023-03-26 08:24", "März 2023"),
+    "Sturmflut": ("2024-01-27 05:02", "Jan. 2024"),
+    "schwere Sturmflut": ("2024-01-15 06:56", "Jan. 2024"),
+    "sehr schwere Sturmflut": ("2022-02-19 05:41", "Zeynep 2022"),
 }
 # Ausschnitt je Ereignis: so lange vor dem Scheitel, dass Vortiden und
-# Versickerung in der Karte stimmen, und kurz danach.
+# Versickerung in der Karte stimmen; danach so lang, dass die Animation
+# (Scheitel -12 h ... +12 h) Ablaufen und Versickern zeigt.
 SURGE_EVENT_BEFORE_H = 72
-SURGE_EVENT_AFTER_H = 6
+SURGE_EVENT_AFTER_H = 12
 
 HTTP_TIMEOUT = 30  # Sekunden
 USER_AGENT = "wasserstandvorhersage-overwerder/0.1 (github.com/aaronspring)"

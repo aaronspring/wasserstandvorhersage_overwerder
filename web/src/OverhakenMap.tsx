@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { setCursor, useCursor, type Scenario } from "./cursor";
+import { setCursor, slug, useCursor, type Scenario } from "./cursor";
 import { MAX_ZOOM, useZoom } from "./useZoom";
 import { fmtDateShort, fmtTime, fmtWeekday } from "./format";
 import type { Payload, Point } from "./types";
@@ -18,13 +18,19 @@ import InfoMenu, { EXPLAINERS } from "./InfoMenu";
 // Methodik in docs/INUNDATION.md.
 
 const ASSET_URL = `${import.meta.env.BASE_URL}overhaken.json`;
-// Over-Kurven der Top-Sturmfluten (export_surge_events.py), cm ueber PNP.
+// Over-Kurven der Top-Sturmfluten und je Schwelle eines typischen Ereignisses
+// (export_surge_events.py), cm ueber PNP.
 const EVENTS_URL = `${import.meta.env.BASE_URL}surge_events.json`;
+// Animation: Scheitel -12 h ... +12 h in 10-min-Schritten, 144 Bilder in ~15 s,
+// dann von vorn.
+const ANIM_HALF_MS = 12 * 3600_000;
+const ANIM_STEP_MS = 10 * 60_000;
+const ANIM_TICK_MS = 100;
 
 interface SurgeEvent {
-  rank: number;
+  rank?: number;
+  stufe?: string;
   label: string;
-  cm: number;
   peak: string;
   peak_cm: number;
   series: Point[];
@@ -124,13 +130,9 @@ function buildLevel(data: Payload, gaugeZero: number): Level | null {
   return levelFrom([...obs, ...fc], obsEnd);
 }
 
-// Szenario-Kurve: Ereignis (cm ueber PNP), optional um `shiftCm` verschoben;
-// alles gilt als Messung.
-function buildEventLevel(ev: SurgeEvent, gaugeZero: number, shiftCm = 0): Level | null {
-  const pts = ev.series.map((p): [number, number] => [
-    Date.parse(p[0]),
-    p[1] + shiftCm + gaugeZero * 100,
-  ]);
+// Szenario-Kurve: Ereignis (cm ueber PNP); alles gilt als Messung.
+function buildEventLevel(ev: SurgeEvent, gaugeZero: number): Level | null {
+  const pts = ev.series.map((p): [number, number] => [Date.parse(p[0]), p[1] + gaugeZero * 100]);
   return levelFrom(pts, Infinity);
 }
 
@@ -544,41 +546,26 @@ interface ScenarioLevel {
   level: Level;
   peak: number;
   badge: string;
-  text: string;
 }
 
-// Top-Sturmflut: echte Over-Kurve bis zum Scheitel. Sturmflut-Stufe: Kurve des
-// Ereignisses mit dem naechstgelegenen Scheitel, so verschoben, dass der
-// Scheitel genau auf der Stufe liegt (Szenario, keine Messung).
-function scenarioLevel(
-  s: Scenario | null,
-  events: SurgeEvent[],
-  gaugeZero: number,
-): ScenarioLevel | null {
-  if (!s || !events.length) return null;
-  if (s.kind === "event") {
-    const ev = events.find((e) => e.rank === s.rank);
-    const level = ev && buildEventLevel(ev, gaugeZero);
-    if (!ev || !level) return null;
-    const peak = Date.parse(ev.peak);
-    return {
-      level,
-      peak,
-      badge: `#${ev.rank} ${ev.label}`,
-      text: `Scheitel ${fmtDateYear(peak)} Uhr · ${Math.round(ev.peak_cm)} cm · Messung`,
-    };
-  }
-  const ev = events.reduce((b, e) =>
-    Math.abs(e.peak_cm - s.cm) < Math.abs(b.peak_cm - s.cm) ? e : b,
-  );
-  const shift = s.cm - ev.peak_cm;
-  const level = buildEventLevel(ev, gaugeZero, shift);
-  if (!level) return null;
+interface Events {
+  events: SurgeEvent[];
+  typical: SurgeEvent[];
+}
+
+// Top-Sturmflut bzw. typisches echtes Ereignis der Schwelle: Over-Messkurve.
+function scenarioLevel(s: Scenario | null, ev: Events, gaugeZero: number): ScenarioLevel | null {
+  if (!s) return null;
+  const e =
+    s.kind === "event"
+      ? ev.events.find((x) => x.rank === s.rank)
+      : ev.typical.find((x) => x.stufe && slug(x.stufe) === slug(s.stufe));
+  const level = e && buildEventLevel(e, gaugeZero);
+  if (!e || !level) return null;
   return {
     level,
-    peak: Date.parse(ev.peak),
-    badge: "Szenario",
-    text: `${s.stufe} ${Math.round(s.cm)} cm am Scheitel`,
+    peak: Date.parse(e.peak),
+    badge: e.rank != null ? `#${e.rank} ${e.label}` : `${e.stufe}: ${e.label}`,
   };
 }
 
@@ -622,16 +609,18 @@ export default function OverhakenMap({
       .catch(() => setMissing(true));
   }, []);
 
-  const [events, setEvents] = useState<SurgeEvent[]>([]);
+  const [events, setEvents] = useState<Events>({ events: [], typical: [] });
   useEffect(() => {
     fetch(EVENTS_URL)
-      .then((r) => (r.ok ? r.json() : { events: [] }))
-      .then((j: { events?: SurgeEvent[] }) => setEvents(j.events ?? []))
-      .catch(() => setEvents([]));
+      .then((r) => (r.ok ? r.json() : {}))
+      .then((j: Partial<Events>) =>
+        setEvents({ events: j.events ?? [], typical: j.typical ?? [] }),
+      )
+      .catch(() => {});
   }, []);
 
-  // Klick auf eine Sturmflut-Linie im Chart: Ereignis-/Szenario-Kurve statt der
-  // Vorhersage, Zeitpunkt = Scheitel.
+  // Klick auf eine Sturmflut-/Schwellen-Linie im Chart: Ereigniskurve statt der
+  // Vorhersage, animiert um den Scheitel; Klick auf die Karte haelt an/spielt weiter.
   const scen = useMemo(
     () => (grid ? scenarioLevel(cursor.scenario, events, grid.a.gauge_zero_m_nhn) : null),
     [cursor.scenario, events, grid],
@@ -657,7 +646,28 @@ export default function OverhakenMap({
       : cursor.hover != null
         ? "hover"
         : "now";
-  const when = scen ? scen.peak : (cursor.pinned ?? cursor.hover ?? clock);
+  const [anim, setAnim] = useState<number | null>(null);
+  const [playing, setPlaying] = useState(true);
+  useEffect(() => {
+    setAnim(scen ? scen.peak - ANIM_HALF_MS : null);
+    setPlaying(true);
+  }, [scen]);
+  useEffect(() => {
+    if (!scen || !playing) return;
+    const id = setInterval(
+      () =>
+        setAnim((t) =>
+          t == null || t + ANIM_STEP_MS > scen.peak + ANIM_HALF_MS
+            ? scen.peak - ANIM_HALF_MS
+            : t + ANIM_STEP_MS,
+        ),
+      ANIM_TICK_MS,
+    );
+    return () => clearInterval(id);
+  }, [scen, playing]);
+  // Klick (kein Ziehen/Zoomen) auf die Karte: Animation anhalten/fortsetzen.
+  const downAt = useRef<{ x: number; y: number } | null>(null);
+  const when = scen ? (anim ?? scen.peak) : (cursor.pinned ?? cursor.hover ?? clock);
 
   // Mauszeiger ueber der Karte: Position in % des Rahmens (fuer die Anzeige)
   // und in % der (gezoomten) Karte (ax/ay, fuer die Rasterzelle).
@@ -793,7 +803,8 @@ export default function OverhakenMap({
             <span className={`map-src map-src-${source}`}>{label}</span>
             {scen ? (
               <>
-                {scen.text}{" "}
+                {fmtDateYear(lv.at)} Uhr · {Math.round(overCm)} cm · Messung ·{" "}
+                {playing ? "Klick auf die Karte hält an" : "angehalten, Klick spielt weiter"}{" "}
                 <button
                   type="button"
                   className="chart-btn map-back"
@@ -842,6 +853,15 @@ export default function OverhakenMap({
         className={`map-frame${zoomed ? " zoomed" : ""}`}
         style={{ aspectRatio: `${wm} / ${hm}`, touchAction: zoomed ? "none" : "pan-y" }}
         {...zoom.handlers}
+        onPointerDown={(e) => {
+          downAt.current = { x: e.clientX, y: e.clientY };
+          zoom.handlers.onPointerDown(e);
+        }}
+        onClick={(e) => {
+          const d = downAt.current;
+          if (!scen || !d || (e.target as Element).closest("button")) return;
+          if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5) setPlaying((p) => !p);
+        }}
         onMouseMove={(e) => {
           const r = e.currentTarget.getBoundingClientRect();
           const px = e.clientX - r.left;

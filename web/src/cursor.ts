@@ -3,12 +3,34 @@ import { useSyncExternalStore } from "react";
 // Kleiner Store fuer den Zeitpunkt unter dem Mauszeiger im Chart (hover) und
 // die per Tippen fixierte Ablese-Linie (pinned). Die Overhaken-Karte liest ihn,
 // ohne dass App/Chart bei jeder Mausbewegung neu rendern.
-// Klick auf eine Top-Sturmflut- bzw. Sturmflut-Stufen-Linie im Chart: die
-// Karte zeigt dann den Scheitel des Ereignisses bzw. ein Szenario mit Scheitel
-// auf der Stufe, bis dieselbe Linie erneut geklickt wird.
-export type Scenario =
-  | { kind: "event"; rank: number }
-  | { kind: "level"; stufe: string; cm: number };
+// Klick auf eine Top-Sturmflut- bzw. Schwellen-Linie (Gelaende, Sturmflut-
+// Stufen) im Chart: die Karte animiert dann das Ereignis bzw. ein typisches
+// echtes Ereignis der Schwelle, bis dieselbe Linie erneut geklickt wird.
+// Spiegelt sich im URL-Hash (#flut=2, #flut=sturmflut), damit die Doku
+// direkt auf eine Animation verlinken kann.
+export type Scenario = { kind: "event"; rank: number } | { kind: "level"; stufe: string };
+
+/** "Wasser auf Gelände" -> "wasser-auf-gelaende" (Hash und Vergleich). */
+export const slug = (stufe: string) =>
+  stufe
+    .toLowerCase()
+    .replace(/ä/g, "ae")
+    .replace(/ö/g, "oe")
+    .replace(/ü/g, "ue")
+    .replace(/\s+/g, "-");
+
+function fromHash(): Scenario | null {
+  const m = /flut=([\w-]+)/.exec(window.location.hash);
+  if (!m) return null;
+  return /^\d+$/.test(m[1])
+    ? { kind: "event", rank: Number(m[1]) }
+    : { kind: "level", stufe: m[1] };
+}
+
+function toHash(s: Scenario | null): void {
+  const h = s ? `#flut=${s.kind === "event" ? s.rank : slug(s.stufe)}` : "";
+  history.replaceState(null, "", h || window.location.pathname + window.location.search);
+}
 
 export interface Cursor {
   hover: number | null;
@@ -16,7 +38,7 @@ export interface Cursor {
   scenario: Scenario | null;
 }
 
-let state: Cursor = { hover: null, pinned: null, scenario: null };
+let state: Cursor = { hover: null, pinned: null, scenario: fromHash() };
 const listeners = new Set<() => void>();
 
 export function setCursor(patch: Partial<Cursor>): void {
@@ -27,6 +49,7 @@ export function setCursor(patch: Partial<Cursor>): void {
     next.scenario === state.scenario
   )
     return;
+  if (next.scenario !== state.scenario) toHash(next.scenario);
   state = next;
   listeners.forEach((l) => l());
 }
@@ -43,7 +66,7 @@ export function useCursor(): Cursor {
 export function sameScenario(a: Scenario | null, b: Scenario | null): boolean {
   if (!a || !b) return a === b;
   if (a.kind === "event" && b.kind === "event") return a.rank === b.rank;
-  if (a.kind === "level" && b.kind === "level") return a.stufe === b.stufe;
+  if (a.kind === "level" && b.kind === "level") return slug(a.stufe) === slug(b.stufe);
   return false;
 }
 

@@ -202,11 +202,15 @@ cd web && npm run dev                    # Frontend lokal (data.json vorher erze
   fuer Raster (Luftbild/Canvas); die SVG-Ebene `.map-vector` (Gebaeude, Nummern)
   zoomt per viewBox, sonst wird sie pixelig;
   +/-, Strg+Mausrad, Pinch), Parzellen-Nummern erst ab 1,4 px/m;
-  Klick auf eine Top-10-/Sturmflut-Stufen-Linie im Chart setzt
-  `cursor.scenario` -> Karte zeigt den Scheitel aus
-  `web/public/surge_events.json` (eingecheckt, `export_surge_events.py`, Extra
-  `hf`; Stufen: Kurve der naechstgelegenen Top-Sturmflut, auf die Stufe
-  verschoben); erneuter Klick oder "Zurueck zur Vorhersage" loest es;
+  Klick auf eine Top-10-, Gelaende- oder Sturmflut-Stufen-Linie im Chart setzt
+  `cursor.scenario` -> Karte animiert die gemessene Over-Kurve (Scheitel
+  +-12 h, 10-min-Schritte, ~15 s, Schleife; Klick auf die Karte haelt an/spielt
+  weiter) aus `web/public/surge_events.json` (eingecheckt,
+  `export_surge_events.py`, Extra `hf`): `events` = alle Top-10
+  (`config.STURMFLUT_TOP10`), `typical` = je Schwelle ein echtes Ereignis
+  (`config.STURMFLUT_TYPISCH`); Szenario steht im
+  URL-Hash (`#flut=2`, `#flut=sturmflut`, `#flut=wasser-auf-gelaende`), darauf
+  verlinken die Docs; erneuter Klick oder "Zurueck zur Vorhersage" loest es;
   Kopplung ueber `web/src/cursor.ts` (kein App-Re-Render pro Mausbewegung).
   Tiefe wird im Browser gerechnet (Badewanne mit Verbindung, Stauwasser
   versickert, Fliesszeit je Zelle, Bodenspeicher beim Auflauf: `pondFn`,

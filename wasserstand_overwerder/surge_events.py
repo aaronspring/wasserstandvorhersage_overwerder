@@ -1,10 +1,11 @@
 """Pegelkurven der Top-Sturmfluten fuer die Overhaken-Karte (netzfrei).
 
-Ein Klick auf eine Top-10-Linie im Web-Chart zeigt die Karte zum Scheitel des
-Ereignisses. Damit Ueberlaufzeiten, laufendes Maximum und Versickerung wie im
-echten Verlauf stimmen, braucht die Karte die Over-Kurve davor, nicht nur den
-Scheitelwert. Diese Kurven (cm ueber PNP, wie ``data.json``) schreibt
-``export_surge_events.py`` nach ``web/public/surge_events.json``.
+Ein Klick auf eine Top-10- oder Schwellen-Linie im Web-Chart animiert die Karte
+um den Scheitel des Ereignisses. Damit Ueberlaufzeiten, laufendes Maximum und
+Versickerung wie im echten Verlauf stimmen, braucht die Karte die Over-Kurve
+davor, nicht nur den Scheitelwert. Diese Kurven (cm ueber PNP, wie
+``data.json``) schreibt ``export_surge_events.py`` nach
+``web/public/surge_events.json``.
 """
 
 from __future__ import annotations
@@ -12,8 +13,8 @@ from __future__ import annotations
 import pandas as pd
 
 from .config import (
-    STURMFLUT_SCHEITEL_CM,
-    STURMFLUT_SCHEITEL_ZEIT,
+    STURMFLUT_TOP10,
+    STURMFLUT_TYPISCH,
     SURGE_EVENT_AFTER_H,
     SURGE_EVENT_BEFORE_H,
 )
@@ -61,22 +62,34 @@ def event_series(
     return out.sort_index(), t_max, v_max
 
 
-def build_events(s: pd.Series) -> list[dict]:
-    """Alle Ereignisse aus ``STURMFLUT_SCHEITEL_*`` fuer ``surge_events.json``."""
-    events = []
-    for rank, (cm, label) in sorted(STURMFLUT_SCHEITEL_CM.items()):
-        series, t_max, v_max = event_series(s, peak_utc(STURMFLUT_SCHEITEL_ZEIT[rank]))
-        events.append(
-            {
-                "rank": rank,
-                "label": label,
-                "cm": float(cm),
-                "peak": t_max.strftime("%Y-%m-%dT%H:%M:%SZ"),
-                "peak_cm": round(v_max, 1),
-                "series": [
-                    [t.strftime("%Y-%m-%dT%H:%M:%SZ"), round(float(v), 1)]
-                    for t, v in series.items()
-                ],
-            }
-        )
-    return events
+def _event(s: pd.Series, local: str, label: str) -> dict:
+    series, t_max, v_max = event_series(s, peak_utc(local))
+    return {
+        "label": label,
+        "peak": t_max.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "peak_cm": round(v_max, 1),
+        "series": [
+            [t.strftime("%Y-%m-%dT%H:%M:%SZ"), round(float(v), 1)]
+            for t, v in series.items()
+        ],
+    }
+
+
+def event_times() -> list[str]:
+    """Alle Scheitelzeiten (lokal), die ``build_events`` braucht."""
+    return [t for t, _ in [*STURMFLUT_TOP10.values(), *STURMFLUT_TYPISCH.values()]]
+
+
+def build_events(s: pd.Series) -> dict:
+    """``surge_events.json``: Top-10 (``events``, je ``rank``) und je Schwelle
+    ein typisches Ereignis (``typical``, je ``stufe``)."""
+    return {
+        "events": [
+            {"rank": rank, **_event(s, t, label)}
+            for rank, (t, label) in sorted(STURMFLUT_TOP10.items())
+        ],
+        "typical": [
+            {"stufe": stufe, **_event(s, t, label)}
+            for stufe, (t, label) in STURMFLUT_TYPISCH.items()
+        ],
+    }
