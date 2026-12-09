@@ -82,7 +82,7 @@ await card.setContent(`<!doctype html><html lang="de"><head><meta charset="utf-8
     <div class="brand"><img src="${icon}" alt="">Tideelbe · Elbe-km 605</div>
     <h1>Wasserstands&shy;vorhersage Overwerder</h1>
     <p>Tidekurve für die nächsten Tage aus BSH-Vorhersagen – mit Sturmflut-Karte für Overhaken.</p>
-    <div class="tag"><span>Stündlich aktuell</span><span>Sturmflut-Stufen</span><span>Überflutungskarte</span></div>
+    <div class="tag"><span>Sturmflut-Stufen</span><span>Überflutungskarte</span></div>
   </div>
   <div class="scen">Sturmflut 22.12.2023 (Zoltan) auf der Overhaken-Karte</div>
 </body></html>`);
