@@ -1,4 +1,4 @@
-// Erzeugt das Social-Preview-Bild web/public/og-image.jpg (1200x630, og:image).
+// Erzeugt das Social-Preview-Bild web/public/og-image.jpg (1280x640: og:image und GitHub-Repo-Vorschau).
 //
 // Rendert die Overhaken-Karte der laufenden App im Flut-Modus (typische
 // Sturmflut 2024-Jitka), haelt die Animation am Scheitel an und zeigt daneben
@@ -14,8 +14,8 @@ import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright");
 const APP = process.env.APP_URL ?? "http://localhost:4173/wasserstandvorhersage_overwerder/";
 const OUT = new URL("../public/og-image.jpg", import.meta.url);
-const W = 1200;
-const H = 630;
+const W = 1280;
+const H = 640;
 
 // Ereignis und Zeitpunkt fuer Karte UND Ganglinie: typische "Sturmflut" der App,
 // angehalten am Scheitel (OFFSET_MIN > 0: danach, < 0: davor; 10-min-Raster).
@@ -59,8 +59,10 @@ for (let tries = 0; (await shown()) !== label; tries++) {
   await frame.click(); // anhalten
   if ((await shown()) !== label) await frame.click(); // weiterlaufen lassen
 }
-// "Priel" laege unter der Ganglinien-Karte und schaute am Rand heraus.
-await page.$$eval(".map-label", (ts) => ts.forEach((t) => t.textContent === "Priel" && t.remove()));
+// "Priel" laege unter der Ganglinien-Karte, "Elbe" schiene durch den Verlauf hinterm Titel.
+await page.$$eval(".map-label", (ts) =>
+  ts.forEach((t) => ["Priel", "Elbe"].includes(t.textContent ?? "") && t.remove()),
+);
 await page.mouse.move(0, 0); // kein Hover-Tooltip im Bild
 await page.waitForTimeout(300);
 const map = (await frame.screenshot()).toString("base64");
@@ -103,7 +105,7 @@ await card.setContent(`<!doctype html><html lang="de"><head><meta charset="utf-8
   * { box-sizing: border-box; margin: 0; }
   body { width: ${W}px; height: ${H}px; overflow: hidden; background: #0b2540;
     font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; color: #fff; }
-  .map { position: absolute; top: 0; right: 0; width: 760px; height: ${H}px;
+  .map { position: absolute; top: 0; right: 0; width: ${W - 440}px; height: ${H}px;
     background: url(data:image/png;base64,${map}) center / cover; }
   .fade { position: absolute; inset: 0;
     background: linear-gradient(90deg, #0b2540 0, #0b2540 470px, rgba(11,37,64,.8) 560px,
