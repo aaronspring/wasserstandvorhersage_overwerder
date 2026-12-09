@@ -16,6 +16,8 @@ const APP = process.env.APP_URL ?? "http://localhost:4173/wasserstandvorhersage_
 const OUT = new URL("../public/og-image.jpg", import.meta.url);
 const W = 1280;
 const H = 640;
+// Rand, den GitHubs Settings-Vorschau (Box ~1,66:1) links und rechts abschneidet.
+const SAFE = 130;
 
 // Ereignis und Zeitpunkt fuer Karte UND Ganglinie: typische "Sturmflut" der App,
 // angehalten am Scheitel (OFFSET_MIN > 0: danach, < 0: davor; 10-min-Raster).
@@ -108,9 +110,9 @@ await card.setContent(`<!doctype html><html lang="de"><head><meta charset="utf-8
   .map { position: absolute; top: 0; right: 0; width: ${W - 440}px; height: ${H}px;
     background: url(data:image/png;base64,${map}) center / cover; }
   .fade { position: absolute; inset: 0;
-    background: linear-gradient(90deg, #0b2540 0, #0b2540 470px, rgba(11,37,64,.8) 560px,
-      rgba(11,37,64,0) 740px); }
-  .text { position: absolute; left: 64px; top: 60px; bottom: 56px; width: 500px;
+    background: linear-gradient(90deg, #0b2540 0, #0b2540 ${SAFE + 400}px, rgba(11,37,64,.8) ${SAFE + 490}px,
+      rgba(11,37,64,0) ${SAFE + 660}px); }
+  .text { position: absolute; left: ${SAFE}px; top: 60px; bottom: 56px; width: 470px;
     display: flex; flex-direction: column; }
   .brand { display: flex; align-items: center; gap: 14px; font-size: 22px;
     letter-spacing: .08em; text-transform: uppercase; color: #8fcaff; font-weight: 600; }
@@ -121,7 +123,7 @@ await card.setContent(`<!doctype html><html lang="de"><head><meta charset="utf-8
   .cta { margin-top: auto; align-self: flex-start; font-size: 24px; font-weight: 700;
     padding: 13px 24px; border-radius: 12px; background: #1d8fe1; color: #fff;
     box-shadow: 0 6px 20px rgba(29,143,225,.45); }
-  .fc { position: absolute; right: 24px; bottom: 24px; padding: 14px 16px 12px;
+  .fc { position: absolute; right: ${SAFE}px; bottom: 24px; padding: 14px 16px 12px;
     border-radius: 14px; background: #fff; color: #0b2540;
     box-shadow: 0 8px 28px rgba(0,0,0,.35); }
   .fc h2 { font-size: 17px; font-weight: 700; margin-bottom: 8px; display: flex; gap: 14px;
