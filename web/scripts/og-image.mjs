@@ -1,4 +1,5 @@
-// Erzeugt das Social-Preview-Bild web/public/og-image.jpg (1280x640: og:image und GitHub-Repo-Vorschau).
+// Erzeugt die Social-Preview-Bilder web/public/og-image.jpg (1200x630, og:image) und
+// docs/github-social-preview.jpg (1280x640, von Hand unter Settings -> Social preview hochladen).
 //
 // Rendert die Overhaken-Karte der laufenden App im Flut-Modus (typische
 // Sturmflut 2024-Jitka), haelt die Animation am Scheitel an und zeigt daneben
@@ -13,11 +14,13 @@ import { createRequire } from "node:module";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 const APP = process.env.APP_URL ?? "http://localhost:4173/wasserstandvorhersage_overwerder/";
-const OUT = new URL("../public/og-image.jpg", import.meta.url);
-const W = 1280;
-const H = 640;
-// Rand, den GitHubs Settings-Vorschau (Box ~1,66:1) links und rechts abschneidet.
-const SAFE = 130;
+// Zwei Formate aus derselben Karte: og:image braucht 1,91:1 (1200x630), GitHubs
+// Repo-Vorschau 2:1 (1280x640) und schneidet in den Settings (Box ~1,66:1) links
+// und rechts ~110 px ab, daher dort der breitere Rand SAFE.
+const OUTPUTS = [
+  { out: new URL("../public/og-image.jpg", import.meta.url), W: 1200, H: 630, SAFE: 72 },
+  { out: new URL("../../docs/github-social-preview.jpg", import.meta.url), W: 1280, H: 640, SAFE: 130 },
+];
 
 // Ereignis und Zeitpunkt fuer Karte UND Ganglinie: typische "Sturmflut" der App,
 // angehalten am Scheitel (OFFSET_MIN > 0: danach, < 0: davor; 10-min-Raster).
@@ -102,6 +105,7 @@ const icon = readFileSync(new URL("../index.html", import.meta.url), "utf8").mat
   /rel="icon"\s+href="(data:image\/svg\+xml,[^"]+)"/,
 )[1];
 
+for (const { out, W, H, SAFE } of OUTPUTS) {
 const card = await browser.newPage({ viewport: { width: W, height: H } });
 await card.setContent(`<!doctype html><html lang="de"><head><meta charset="utf-8"><style>
   * { box-sizing: border-box; margin: 0; }
@@ -144,6 +148,7 @@ await card.setContent(`<!doctype html><html lang="de"><head><meta charset="utf-8
   </div>
 </body></html>`);
 await card.waitForLoadState("networkidle");
-writeFileSync(OUT, await card.screenshot({ type: "jpeg", quality: 85 }));
+writeFileSync(out, await card.screenshot({ type: "jpeg", quality: 85 }));
+console.log(`Geschrieben: ${out.pathname} (${W}x${H})`);
+}
 await browser.close();
-console.log(`Geschrieben: ${OUT.pathname}`);

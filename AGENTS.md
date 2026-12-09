@@ -37,8 +37,9 @@ inundation.py     CLI: Gelaende-Asset der Overhaken-Karte -> web/public/overhake
 build_history.py  CLI: voller Backfill des jaehrl. Parquet-Archivs (einmalig)
 update_history.py CLI: inkrementelles Monatsupdate (nur juengste year=YYYY -> HF)
 web/              React+Vite+TS Single-Page-App (Recharts), Deploy nach GitHub Pages
-web/scripts/og-image.mjs  Social-Preview web/public/og-image.jpg (1280x640, og:image in
-                  web/index.html; eingecheckt, nur bei Design-Aenderung neu: Playwright gegen vite preview)
+web/scripts/og-image.mjs  Social-Preview: web/public/og-image.jpg (1200x630, og:image in web/index.html)
+                  + docs/github-social-preview.jpg (1280x640, Repo-Settings); eingecheckt, nur bei
+                  Design-Aenderung neu: Playwright gegen vite preview
 docs/explainer/   Archify-Entwuerfe der Erklaerseiten -> web/public/explainer/*.html (Snapshot, README);
                   verlinkt per InfoMenu (web/src/InfoMenu.tsx): Titel -> App, Vorhersage-Karte -> Modell,
                   Overhaken-Karte -> Ueberflutung
