@@ -1,8 +1,8 @@
 // Erzeugt das Social-Preview-Bild web/public/og-image.jpg (1200x630, og:image).
 //
-// Rendert die Overhaken-Karte der laufenden App im Flut-Modus (Sturmflut
-// 2023-Zoltan), haelt die Animation beim Ablaufen an (Kolonie teils unter
-// Wasser) und legt Titel/Text darueber. Einmalig bzw. bei Design-Aenderung
+// Rendert die Overhaken-Karte der laufenden App im Flut-Modus (typische
+// Sturmflut 2024-Jitka), haelt die Animation am Scheitel an und zeigt daneben
+// die gemessene Ganglinie desselben Ereignisses mit Linie beim Kartenzeitpunkt. Einmalig bzw. bei Design-Aenderung
 // ausfuehren, das Ergebnis ist eingecheckt:
 //
 //   uv run python export_web.py --demo --out web/public
@@ -17,68 +17,82 @@ const OUT = new URL("../public/og-image.jpg", import.meta.url);
 const W = 1200;
 const H = 630;
 
+// Ereignis und Zeitpunkt fuer Karte UND Ganglinie: typische "Sturmflut" der App,
+// angehalten am Scheitel (OFFSET_MIN > 0: danach, < 0: davor; 10-min-Raster).
+const EVENT = "2024-Jitka";
+const OFFSET_MIN = 0;
+const events = JSON.parse(readFileSync(new URL("../public/surge_events.json", import.meta.url), "utf8"));
+const ev = [...events.typical, ...events.events].find((e) => e.label === EVENT);
+const peak = Date.parse(ev.peak);
+const at = peak + OFFSET_MIN * 60e3;
+const TZ = { timeZone: "Europe/Berlin" };
+const fmt = (ms, o) => new Intl.DateTimeFormat("de-DE", { ...TZ, ...o }).format(ms);
+// So beschriftet die App die Zeitlinie im Flut-Modus (format.ts, fmtDateTime).
+const label = fmt(at, { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 900, height: 1400 }, deviceScaleFactor: 2 });
-await page.goto(`${APP}#flut=2023-zoltan`);
+// Typische Ereignisse erreicht die App ueber ihre Stufe (#flut=sturmflut), Top-10 per Name.
+const slug = (x) => x.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/\s+/g, "-");
+await page.goto(`${APP}#flut=${slug(ev.stufe ?? EVENT)}`);
 await page.waitForSelector(".map-layers canvas");
 // Bedienelemente und Parzellen-Nummern sind im kleinen Vorschaubild nur Rauschen.
 await page.addStyleTag({
   content: ".map-zoom,.map-badge,.map-parzelle{display:none!important}",
 });
 
-// Anteil ueberfluteter Zellen = deckende Pixel des Wasser-Canvas (Luftbild-Modus).
-const wet = () =>
-  page.$eval(".map-layers canvas", (c) => {
-    const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
-    let n = 0;
-    for (let i = 3; i < d.length; i += 4) n += d[i] > 0;
-    return n / (d.length / 4);
-  });
-// Erst den Scheitel abwarten, dann beim Ablaufen anhalten: so steht die Kolonie
-// noch im Wasser, Wege und Gaerten sind aber schon wieder sichtbar.
-let max = 0;
-for (let i = 0; i < 400; i++) {
-  const f = await wet();
-  max = Math.max(max, f);
-  if (max > 0.6 && f < 0.85 * max) break;
-  await page.waitForTimeout(40);
-}
+// Animationszeitpunkt = Beschriftung der Zeitlinie im Chart.
+const shown = () =>
+  page.$$eval("svg text", (ts) =>
+    ts.map((t) => t.textContent).find((x) => /^\d\d\.\d\d\.\d{4}, \d\d:\d\d$/.test(x ?? "")),
+  );
 const frame = page.locator(".map-layers").locator("..");
-await frame.click(); // Animation anhalten
-// "Priel" laege unter der Vorhersage-Karte und schaute am Rand heraus.
+// Bis die Animation genau "at" zeigt, dann per Klick auf die Karte anhalten. Ein
+// Schritt dauert ~0,1 s; verpasst der Klick ihn, weiterlaufen lassen und neu versuchen.
+for (let tries = 0; (await shown()) !== label; tries++) {
+  if (tries > 5) throw new Error(`Zeitpunkt ${label} nicht getroffen`);
+  await page.waitForFunction(
+    (l) => [...document.querySelectorAll("svg text")].some((t) => t.textContent === l),
+    label,
+    { polling: 10, timeout: 30_000 },
+  );
+  await frame.click(); // anhalten
+  if ((await shown()) !== label) await frame.click(); // weiterlaufen lassen
+}
+// "Priel" laege unter der Ganglinien-Karte und schaute am Rand heraus.
 await page.$$eval(".map-label", (ts) => ts.forEach((t) => t.textContent === "Priel" && t.remove()));
 await page.mouse.move(0, 0); // kein Hover-Tooltip im Bild
 await page.waitForTimeout(300);
 const map = (await frame.screenshot()).toString("base64");
 
-// Kleine Vorhersage-Karte: gemessene Over-Kurve bis jetzt, Overwerder-Vorhersage
-// danach, Gelaende-Marke rot. Aus data.json (fuer das Bild reicht --demo).
+// Ganglinie desselben Ereignisses am Pegel Over (Scheitel +-12 h wie die Animation),
+// senkrechte Linie beim Kartenzeitpunkt, Gelaende- und Sturmflut-Marke.
 const data = JSON.parse(readFileSync(new URL("../public/data.json", import.meta.url), "utf8"));
-const now = Date.parse(data.now);
-const t0 = now - 12 * 3600e3;
-const t1 = now + 48 * 3600e3;
-const [CW, CH, PAD] = [330, 120, 6];
-const [y0, y1] = [Math.min(data.reference_lines.MTnw - 150, 300), data.gelaende_cm + 90];
+const sturmflut = data.sturmflut_lines.find((l) => l.stufe === "Sturmflut").cm;
+const t0 = peak - 12 * 3600e3;
+const t1 = peak + 12 * 3600e3;
+const pts = ev.series.map(([t, v]) => [Date.parse(t), v]).filter(([t, v]) => v != null && t >= t0 && t <= t1);
+const [CW, CH, PAD] = [360, 150, 8];
+const vs = pts.map(([, v]) => v);
+const [y0, y1] = [Math.min(...vs) - 20, Math.max(...vs, sturmflut) + 20];
 const sx = (t) => ((t - t0) / (t1 - t0)) * CW;
 const sy = (v) => PAD + (1 - (v - y0) / (y1 - y0)) * (CH - 2 * PAD);
-const path = (series, from, to) =>
-  series
-    .map(([t, v]) => [Date.parse(t), v])
-    .filter(([t, v]) => v != null && t >= from && t <= to)
-    .map(([t, v], i) => `${i ? "L" : "M"}${sx(t).toFixed(1)},${sy(v).toFixed(1)}`)
-    .join("");
-const obs = path(data.series.over, t0, now);
-const fc = path(data.series.overwerder, now, t1);
+const curve = pts.map(([t, v], i) => `${i ? "L" : "M"}${sx(t).toFixed(1)},${sy(v).toFixed(1)}`).join("");
+const atV = pts.reduce((a, b) => (Math.abs(b[0] - at) < Math.abs(a[0] - at) ? b : a))[1];
+const mark = (cm, color, text, below) => `
+  <line x1="0" x2="${CW}" y1="${sy(cm)}" y2="${sy(cm)}" stroke="${color}" stroke-width="1.5"
+    stroke-dasharray="6 4"/>
+  <text x="2" y="${sy(cm) + (below ? 14 : -4)}" fill="${color}" font-size="12">${text}</text>`;
 const chart = `<svg width="${CW}" height="${CH}" viewBox="0 0 ${CW} ${CH}">
-  <line x1="0" x2="${CW}" y1="${sy(data.gelaende_cm)}" y2="${sy(data.gelaende_cm)}"
-    stroke="#e33" stroke-width="2" stroke-dasharray="6 4"/>
-  <text x="${CW}" y="${sy(data.gelaende_cm) - 6}" text-anchor="end" fill="#c22"
-    font-size="13">Wasser auf dem Gelände</text>
-  <line x1="${sx(now)}" x2="${sx(now)}" y1="0" y2="${CH}" stroke="#94a3b8" stroke-width="1.5"/>
-  <text x="${sx(now) + 5}" y="${CH - 4}" fill="#64748b" font-size="13">jetzt</text>
-  <path d="${obs}" fill="none" stroke="#334155" stroke-width="2.5"/>
-  <path d="${fc}" fill="none" stroke="#1d8fe1" stroke-width="3"/>
+  ${mark(data.gelaende_cm, "#e33", "Wasser auf dem Gelände", true)}
+  ${mark(sturmflut, "#b45309", "Sturmflut")}
+  <line x1="${sx(at)}" x2="${sx(at)}" y1="${sy(atV) + 8}" y2="${CH}" stroke="#94a3b8" stroke-width="1.5"/>
+  <path d="${curve}" fill="none" stroke="#1d8fe1" stroke-width="3"/>
+  <circle cx="${sx(at)}" cy="${sy(atV)}" r="5.5" fill="#1d8fe1" stroke="#fff" stroke-width="2"/>
+  <text x="${sx(at) + 10}" y="${sy(atV) + 5}" fill="#0b2540" font-size="13" font-weight="700">${Math.round(atV)} cm</text>
+  <text x="${sx(at) + 5}" y="${CH - 4}" fill="#64748b" font-size="13">${fmt(at, { hour: "2-digit", minute: "2-digit" })} Uhr</text>
 </svg>`;
+const title = `Sturmflut ${fmt(peak, { day: "2-digit", month: "2-digit", year: "numeric" })} (${EVENT.split("-")[1]})`;
 
 const icon = readFileSync(new URL("../index.html", import.meta.url), "utf8").match(
   /rel="icon"\s+href="(data:image\/svg\+xml,[^"]+)"/,
@@ -105,16 +119,13 @@ await card.setContent(`<!doctype html><html lang="de"><head><meta charset="utf-8
   .tag { margin-top: auto; display: flex; gap: 10px; }
   .tag span { font-size: 17px; padding: 6px 13px; white-space: nowrap; border-radius: 999px;
     background: rgba(77,179,255,.16); border: 1px solid rgba(77,179,255,.45); color: #cfe8ff; }
-  .fc { position: absolute; right: 24px; bottom: 66px; padding: 14px 16px 12px;
+  .fc { position: absolute; right: 24px; bottom: 24px; padding: 14px 16px 12px;
     border-radius: 14px; background: #fff; color: #0b2540;
     box-shadow: 0 8px 28px rgba(0,0,0,.35); }
   .fc h2 { font-size: 17px; font-weight: 700; margin-bottom: 8px; display: flex; gap: 14px;
     align-items: center; }
   .fc h2 small { font-size: 14px; font-weight: 500; color: #475569; display: flex; gap: 6px;
     align-items: center; }
-  .fc h2 i { display: inline-block; width: 16px; height: 3px; border-radius: 2px; }
-  .scen { position: absolute; right: 24px; bottom: 22px; font-size: 17px; padding: 6px 12px;
-    border-radius: 8px; background: rgba(11,37,64,.78); color: #e6f2ff; }
 </style></head><body>
   <div class="map"></div><div class="fade"></div>
   <div class="text">
@@ -124,11 +135,9 @@ await card.setContent(`<!doctype html><html lang="de"><head><meta charset="utf-8
     <div class="tag"><span>Sturmflut-Stufen</span><span>Überflutungskarte</span></div>
   </div>
   <div class="fc">
-    <h2>Vorhersage Overwerder
-      <small><i style="background:#334155"></i>Pegel Over<i style="background:#1d8fe1"></i>Vorhersage</small></h2>
+    <h2>${title}<small>Pegel Over, Karte zur selben Zeit</small></h2>
     ${chart}
   </div>
-  <div class="scen">Sturmflut 22.12.2023 (Zoltan) auf der Overhaken-Karte</div>
 </body></html>`);
 await card.waitForLoadState("networkidle");
 writeFileSync(OUT, await card.screenshot({ type: "jpeg", quality: 85 }));
