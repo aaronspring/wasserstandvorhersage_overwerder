@@ -118,9 +118,9 @@ await card.setContent(`<!doctype html><html lang="de"><head><meta charset="utf-8
   h1 { margin-top: 30px; font-size: 60px; line-height: 1.04; font-weight: 800;
     letter-spacing: -.02em; }
   p { margin-top: 26px; font-size: 25px; line-height: 1.4; color: #d6e6f5; }
-  .tag { margin-top: auto; display: flex; gap: 10px; }
-  .tag span { font-size: 17px; padding: 6px 13px; white-space: nowrap; border-radius: 999px;
-    background: rgba(77,179,255,.16); border: 1px solid rgba(77,179,255,.45); color: #cfe8ff; }
+  .cta { margin-top: auto; align-self: flex-start; font-size: 24px; font-weight: 700;
+    padding: 13px 24px; border-radius: 12px; background: #1d8fe1; color: #fff;
+    box-shadow: 0 6px 20px rgba(29,143,225,.45); }
   .fc { position: absolute; right: 24px; bottom: 24px; padding: 14px 16px 12px;
     border-radius: 14px; background: #fff; color: #0b2540;
     box-shadow: 0 8px 28px rgba(0,0,0,.35); }
@@ -134,7 +134,7 @@ await card.setContent(`<!doctype html><html lang="de"><head><meta charset="utf-8
     <div class="brand"><img src="${icon}" alt="">Tideelbe · Elbe-km 605</div>
     <h1>Wasserstands&shy;vorhersage Overwerder</h1>
     <p>Tidekurve für die nächsten Tage aus BSH-Vorhersagen – mit Sturmflut-Karte für Overhaken.</p>
-    <div class="tag"><span>Sturmflut-Stufen</span><span>Überflutungskarte</span></div>
+    <div class="cta">Wasserstand jetzt prüfen →</div>
   </div>
   <div class="fc">
     <h2>${title}<small>Pegel Over, Karte zur selben Zeit</small></h2>
