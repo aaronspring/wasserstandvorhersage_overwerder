@@ -91,3 +91,7 @@ uv run ruff format .          # Formatierung
 - [BSH Wasserstandsvorhersage](https://wasserstand.bsh.de) /
   [OGC-API](https://gdi.bsh.de/ldproxy/rest/services/WaterLevelForecast) (CC BY 4.0)
 - [PEGELONLINE](https://www.pegelonline.wsv.de) (WSV, Beobachtungen der letzten 31 Tage)
+
+## Autor
+
+[Aaron Spring](https://aaronspring.github.io/), Freelance Geospatial Cloud Data Engineer in Hamburg.

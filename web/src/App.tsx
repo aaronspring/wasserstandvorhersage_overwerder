@@ -87,7 +87,8 @@ export default function App() {
           </p>
           {data && (
             <p className="updated">
-              aktualisiert {fmtDateTime(Date.parse(data.generated_at))} Uhr
+              aktualisiert {fmtDateTime(Date.parse(data.generated_at))} Uhr ·{' '}
+              <a href="https://aaronspring.github.io/">Aaron Spring</a>
             </p>
           )}
         </div>
