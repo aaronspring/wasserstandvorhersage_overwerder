@@ -8,7 +8,8 @@ gleicht sie mit den Alarm-Issues (offen und kürzlich geschlossen) ab:
 * neues Event  -> Issue anlegen und ``@aaronspring`` erwähnen (ein Issue pro Event,
   neues Issue erst ab 2 Tagen Abstand zu einem bestehenden),
 * Event nahe einem geschlossenen Issue -> wieder öffnen + Kommentar mit Erwähnung,
-* jeder Lauf   -> Titel/Body mit aktuellem Scheitel und Stand (``generated_at``),
+* jeder Lauf   -> Titel/Body mit aktuellem Scheitel, Abstand zu Gelände-Marke/Sturmflut-
+  Stufen (cm) und Stand (``generated_at``),
 * Stufen-Änderung (Sturmflut/schwere/...) -> Kommentar mit erneuter Erwähnung,
 * nicht mehr auf Gelände / Scheitel vorbei -> Kommentar + Issue schließen.
 
@@ -96,7 +97,7 @@ def main() -> None:
         return
 
     for action in actions:
-        _execute(action, gh, args, gauge_zero, stand)
+        _execute(action, gh, args, gauge_zero, stand, thresholds)
 
 
 def _execute(
@@ -105,6 +106,7 @@ def _execute(
     args: argparse.Namespace,
     gauge_zero: float | None,
     stand: pd.Timestamp,
+    thresholds: dict[str, float],
 ) -> None:
     dry = gh is None
     prefix = "[dry-run] " if dry else ""
@@ -112,7 +114,11 @@ def _execute(
     if ev is not None:
         title = alerts.issue_title(ev)
         body = alerts.issue_body(
-            ev, args.mention, gauge_zero_m_nhn=gauge_zero, stand=stand
+            ev,
+            args.mention,
+            gauge_zero_m_nhn=gauge_zero,
+            thresholds=thresholds,
+            stand=stand,
         )
 
     if action.kind == "create":
@@ -125,7 +131,9 @@ def _execute(
             print(f"          -> #{issue['number']}")
 
     elif action.kind == "reopen":
-        comment = alerts.reopen_comment(ev, args.mention, gauge_zero_m_nhn=gauge_zero)
+        comment = alerts.reopen_comment(
+            ev, args.mention, gauge_zero_m_nhn=gauge_zero, thresholds=thresholds
+        )
         print(f"{prefix}REOPEN  #{action.number}  {title}")
         if not dry:
             gh.update_issue(action.number, title=title, body=body, state="open")
@@ -133,7 +141,11 @@ def _execute(
 
     elif action.kind == "change":
         comment = alerts.change_comment(
-            ev, action.prev_stufe, args.mention, gauge_zero_m_nhn=gauge_zero
+            ev,
+            action.prev_stufe,
+            args.mention,
+            gauge_zero_m_nhn=gauge_zero,
+            thresholds=thresholds,
         )
         print(f"{prefix}CHANGE  #{action.number}  {action.prev_stufe} -> {ev.stufe}")
         if not dry:
