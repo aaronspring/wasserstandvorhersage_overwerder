@@ -67,7 +67,9 @@ kein Netz).
 Kommentar mit erneutem Tag; ist das Event nicht mehr auf dem Gelände (Entwarnung)
 oder der Scheitel vorbei, wird kommentiert und das Issue geschlossen. Jeder Lauf
 aktualisiert Titel/Body still mit aktuellem Scheitel (Zeit, Höhe) und Stand
-(Deploy-Zeit, `generated_at`). Der Abgleich ist zustandslos: Issues mit Label
+(Deploy-Zeit, `generated_at`). Body und Stufen-/Wiedereröffnungs-Kommentare nennen
+den Abstand des Scheitels in cm zur Gelände-Marke sowie zur aktuellen und
+nächsthöheren Sturmflut-Stufe (`alerts.distance_lines`). Der Abgleich ist zustandslos: Issues mit Label
 `wasserstand-alert` (alle offenen **und** die in den letzten `alerts.LOOKBACK`
 geänderten geschlossenen) tragen den Event-Zustand als Marker im Body; `alerts.plan` matcht
 per Zeitfenster-Nähe (`OVERLAP_TOL` = 48 h), offene zuerst, sonst das zeitlich

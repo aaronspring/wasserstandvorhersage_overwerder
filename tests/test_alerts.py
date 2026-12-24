@@ -318,3 +318,40 @@ def test_thresholds_and_series_from_payload():
     s = alerts.series_from_payload(data)
     assert len(s) == 2
     assert s.index.tz is not None
+
+
+def test_distance_lines_between_gelaende_and_sturmflut():
+    assert alerts.distance_lines(848.2, THRESHOLDS) == [
+        "- **Über Gelände-Marke:** 14 cm",
+        "- **Unter Sturmflut:** 40 cm",
+    ]
+
+
+def test_distance_lines_show_neighbouring_stufen():
+    assert alerts.distance_lines(900.0, THRESHOLDS) == [
+        "- **Über Gelände-Marke:** 66 cm",
+        "- **Über Sturmflut:** 12 cm",
+        "- **Unter schwerer Sturmflut:** 79 cm",
+    ]
+    assert alerts.distance_lines(1080.0, THRESHOLDS) == [
+        "- **Über Gelände-Marke:** 246 cm",
+        "- **Über sehr schwerer Sturmflut:** 11 cm",
+    ]
+
+
+def test_distance_lines_in_hold_band_below_gelaende():
+    # Laufendes Event, Scheitel knapp unter der Marke (Hysterese).
+    assert alerts.distance_lines(831.0, THRESHOLDS) == [
+        "- **Unter Gelände-Marke:** 3 cm"
+    ]
+
+
+def test_distance_lines_in_body_and_comments():
+    ev = _event(stufe="Sturmflut", peak_cm=900.0)
+    texts = [
+        alerts.issue_body(ev, "x", thresholds=THRESHOLDS),
+        alerts.change_comment(ev, "Wasser auf Gelände", "x", thresholds=THRESHOLDS),
+        alerts.reopen_comment(ev, "x", thresholds=THRESHOLDS),
+    ]
+    for text in texts:
+        assert "\n".join(alerts.distance_lines(900.0, THRESHOLDS)) in text

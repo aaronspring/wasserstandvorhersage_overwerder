@@ -374,6 +374,37 @@ def _height_line(event: Event, gauge_zero_m_nhn: float | None) -> str:
     return pnp
 
 
+def distance_lines(peak_cm: float, thresholds: dict[str, float] | None) -> list[str]:
+    """Abstände des Scheitels zu den Stufen-Schwellen als Markdown-Liste (cm).
+
+    Immer der Abstand zur Gelände-Marke, dazu die höchste überschrittene und die
+    nächsthöhere Stufe. Maßgeblich ist der Scheitel selbst, nicht die per
+    Hysterese gehaltene Stufe des Issues. Gerechnet wird mit dem gerundeten
+    Scheitel, damit die Werte zur angezeigten Höhe passen.
+    """
+    if not thresholds:
+        return []
+    peak = round(peak_cm)
+    order = [s for s in sturmflut.STUFEN if s in thresholds]
+    reached = [s for s in order if peak >= thresholds[s]]
+    above = [s for s in order if peak < thresholds[s]]
+    shown = {"Wasser auf Gelände", *reached[-1:], *above[:1]}
+    lines = []
+    for stufe in order:
+        if stufe not in shown:
+            continue
+        diff = peak - thresholds[stufe]
+        name = (
+            "Gelände-Marke"
+            if stufe == "Wasser auf Gelände"
+            else stufe.replace("schwere ", "schwerer ")  # Dativ
+        )
+        lines.append(
+            f"- **{'Über' if diff >= 0 else 'Unter'} {name}:** {abs(diff):.0f} cm"
+        )
+    return lines
+
+
 def issue_title(event: Event) -> str:
     """Kurzer Issue-Titel mit höchster Stufe und lokalem Scheiteltag."""
     day = fmt_local(event.peak_time)[:10]
@@ -385,6 +416,7 @@ def issue_body(
     mention: str,
     *,
     gauge_zero_m_nhn: float | None = None,
+    thresholds: dict[str, float] | None = None,
     stand: pd.Timestamp | None = None,
 ) -> str:
     """Issue-Body mit Erwähnung, Kennzahlen und maschinenlesbarem Marker.
@@ -398,6 +430,7 @@ def issue_body(
         f"- **Höchste Stufe:** {event.stufe}",
         f"- **Scheitel:** {fmt_local(event.peak_time)} (gesetzliche Zeit)",
         f"- **Höhe:** {_height_line(event, gauge_zero_m_nhn)}",
+        *distance_lines(event.peak_cm, thresholds),
         f"- **Event-Fenster:** {fmt_local(event.start)} – {fmt_local(event.end)}",
     ]
     if stand is not None:
@@ -419,6 +452,7 @@ def change_comment(
     mention: str,
     *,
     gauge_zero_m_nhn: float | None = None,
+    thresholds: dict[str, float] | None = None,
 ) -> str:
     """Kommentar bei geänderter Stufe (mit erneuter Erwähnung)."""
     prev = prev_stufe or "unbekannt"
@@ -430,12 +464,17 @@ def change_comment(
             "",
             f"- **Neuer Scheitel:** {fmt_local(event.peak_time)} "
             f"({_height_line(event, gauge_zero_m_nhn)})",
+            *distance_lines(event.peak_cm, thresholds),
         ]
     )
 
 
 def reopen_comment(
-    event: Event, mention: str, *, gauge_zero_m_nhn: float | None = None
+    event: Event,
+    mention: str,
+    *,
+    gauge_zero_m_nhn: float | None = None,
+    thresholds: dict[str, float] | None = None,
 ) -> str:
     """Kommentar beim Wiedereröffnen (Event erneut auf Gelände vorhergesagt)."""
     return "\n".join(
@@ -445,6 +484,7 @@ def reopen_comment(
             "",
             f"- **Scheitel:** {fmt_local(event.peak_time)} "
             f"({_height_line(event, gauge_zero_m_nhn)})",
+            *distance_lines(event.peak_cm, thresholds),
         ]
     )
 
