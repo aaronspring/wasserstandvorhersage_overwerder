@@ -311,6 +311,20 @@ body {
   color: var(--muted);
 }
 
+/* Hinweise/Quellen in beiden Karten, standardmaessig eingeklappt */
+.foot-details {
+  flex-basis: 100%;
+}
+
+.foot-details summary {
+  width: fit-content;
+  cursor: pointer;
+}
+
+.foot-details summary:hover {
+  color: var(--ink);
+}
+
 /* Overhaken-Karte zum Chart-Zeitpunkt */
 .map-card {
   background: var(--surface);
