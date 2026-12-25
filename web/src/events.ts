@@ -31,7 +31,9 @@ let cache: Promise<Events> | null = null;
 export function useEvents(): Events {
   const [ev, setEv] = useState<Events>(EMPTY);
   useEffect(() => {
-    cache ??= fetch(EVENTS_URL)
+    // no-cache: beim Server nachfragen (ETag), sonst fehlen neue Ereignisse bis
+    // zu 10 min nach dem Deploy (GitHub Pages: max-age=600) und Links laufen leer.
+    cache ??= fetch(EVENTS_URL, { cache: "no-cache" })
       .then((r) => (r.ok ? r.json() : {}))
       .then((j: Partial<Events>) => ({
         events: j.events ?? [],
