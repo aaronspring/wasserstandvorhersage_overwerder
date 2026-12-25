@@ -71,6 +71,11 @@ def main() -> None:
             f"{len(e['series'])} Punkte"
         )
     out = Path(args.out)
+    # "recent" pflegt update_recent_surges.py, hier nur durchreichen.
+    if out.exists():
+        payload["recent"] = json.loads(out.read_text(encoding="utf-8")).get(
+            "recent", []
+        )
     out.write_text(
         json.dumps(payload, separators=(",", ":"), ensure_ascii=False), encoding="utf-8"
     )

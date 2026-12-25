@@ -25,6 +25,7 @@ export interface Payload {
   surge_lines?: SurgeLine[];
   sturmflut_lines?: SturmflutLine[];
   surge_doc_url?: string;
+  recent_doc_url?: string;
   eda_doc_url?: string;
   series: Partial<Record<SeriesKey, Point[]>>;
 }

@@ -115,6 +115,10 @@ STURMFLUT_DOC_URL = f"{GITHUB_REPO_URL}/blob/main/{STURMFLUT_DOC}"
 # Web-Chart als Link hinter der Gelaende-Linie verknuepft.
 STURMFLUT_EDA_DOC = "docs/STURMFLUT_EDA.md"
 STURMFLUT_EDA_DOC_URL = f"{GITHUB_REPO_URL}/blob/main/{STURMFLUT_EDA_DOC}"
+# Die juengsten Sturmfluten mit Replay-Links; im Web-Chart neben Top-10 verlinkt.
+LETZTE_STURMFLUTEN_DOC = "docs/LETZTE_STURMFLUTEN.md"
+LETZTE_STURMFLUTEN_DOC_URL = f"{GITHUB_REPO_URL}/blob/main/{LETZTE_STURMFLUTEN_DOC}"
+WEB_APP_URL = "https://aaronspring.github.io/wasserstandvorhersage_overwerder/"
 STURMFLUT_SCHEITEL_CM = {
     1: (1114, "2013-Xaver"),
     3: (1067, "2007-Tilo"),
@@ -147,6 +151,16 @@ STURMFLUT_TYPISCH = {
     "Sturmflut": ("2024-01-24 16:30", "2024-Jitka"),  # 912 cm
     "schwere Sturmflut": ("2020-02-10 17:20", "2020-Sabine"),  # 996 cm
     "sehr schwere Sturmflut": ("2022-02-19 05:41", "2022-Zeynep"),  # 1110 cm
+}
+# Namen fuer docs/LETZTE_STURMFLUTEN.md (update_recent_surges.py): Tag des
+# Scheitels (gesetzliche Zeit) -> Jahr-Sturmname. Ohne Eintrag heisst das
+# Ereignis nach seinem Datum. Namen muessen eindeutig sein (Replay-Link): zwei
+# Sturmfluten desselben Sturms durchnummerieren.
+STURMFLUT_NAMEN = {
+    "2025-10-05": "2025-Detlef",
+    "2025-10-24": "2025-Joshua-1",
+    "2025-10-26": "2025-Joshua-2",
+    "2026-10-26": "2026-Manja",
 }
 # Ausschnitt je Ereignis: so lange vor dem Scheitel, dass Vortiden und
 # Versickerung in der Karte stimmen; danach so lang, dass die Animation
