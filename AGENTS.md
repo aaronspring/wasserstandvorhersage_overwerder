@@ -34,6 +34,7 @@ analyse_sturmfluten.py CLI: Sturmflut-EDA (Haeufigkeit/Saison/Trend) -> docs/stu
 export_web.py     CLI: erzeugt web/public/data.json (BSH + PEGELONLINE) fuers Frontend
 alert_issues.py   CLI: liest data.json, legt/aktualisiert Ueberflutungs-Issues (GitHub)
 inundation.py     CLI: Gelaende-Asset der Overhaken-Karte -> web/public/overhaken.json
+update_recent_surges.py CLI: letzte 3 Sturmfluten -> docs/LETZTE_STURMFLUTEN.md + surge_events.json
 build_history.py  CLI: voller Backfill des jaehrl. Parquet-Archivs (einmalig)
 update_history.py CLI: inkrementelles Monatsupdate (nur juengste year=YYYY -> HF)
 web/              React+Vite+TS Single-Page-App (Recharts), Deploy nach GitHub Pages
@@ -102,6 +103,7 @@ uv sync --extra gelaende                  # rasterio/remotezip/scikit-image fuer
 uv run python inundation.py               # Karten-Asset + Luftbild (eingecheckt; Netz: LGV)
 uv run python export_web.py --demo --demo-surge-cm 220 --out web/public  # Demo mit Sturmflut fuer die Karte
 uv run python export_surge_events.py      # Top-Sturmflut-Kurven -> web/public/surge_events.json (Netz/HF, Extra hf)
+uv run python update_recent_surges.py     # nach einer Sturmflut: letzte 3 -> Doku + surge_events.json (Netz)
 cd web && npm ci && npm run build        # Frontend bauen (Typecheck + Vite)
 cd web && npm run dev                    # Frontend lokal (data.json vorher erzeugen)
 ```
@@ -216,7 +218,9 @@ cd web && npm run dev                    # Frontend lokal (data.json vorher erze
   Daten: `web/public/surge_events.json` (eingecheckt, `export_surge_events.py`,
   Extra `hf`; geteilt ueber `web/src/events.ts`): `events` = alle Top-10
   (`config.STURMFLUT_TOP10`), `typical` = je Schwelle ein benannter Sturm knapp
-  darueber (`config.STURMFLUT_TYPISCH`); Namen nach Konvention `Jahr-Sturmname`.
+  darueber (`config.STURMFLUT_TYPISCH`), `recent` = letzte 3 ab Stufe Sturmflut
+  (`update_recent_surges.py`, manuell); Namen nach Konvention `Jahr-Sturmname`,
+  fuer `recent` aus `config.STURMFLUT_NAMEN`, sonst Datum (`#flut=2026-01-02`).
   Szenario steht im URL-Hash (`#flut=2013-xaver` = Name klein, alte Rang-Links
   `#flut=1` werden umgeschrieben; Schwellen `#flut=sturmflut`,
   `#flut=wasser-auf-gelaende`, auch per hashchange), darauf verlinken die Docs;

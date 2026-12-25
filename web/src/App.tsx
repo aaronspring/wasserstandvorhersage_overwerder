@@ -274,6 +274,17 @@ export default function App() {
                   Top-10 ↗
                 </a>
               )}
+              {data.recent_doc_url && (
+                <a
+                  className="leg-item leg-link"
+                  href={data.recent_doc_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="Die letzten drei Sturmfluten mit Links zur Animation"
+                >
+                  Letzte 3 ↗
+                </a>
+              )}
               {data.eda_doc_url && (
                 <a
                   className="leg-item leg-link"

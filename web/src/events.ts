@@ -3,8 +3,8 @@ import { useEffect, useState } from "react";
 import { slug, type Scenario } from "./cursor";
 import type { Point } from "./types";
 
-// Over-Kurven der Top-Sturmfluten und je Schwelle eines typischen Ereignisses
-// (export_surge_events.py), cm ueber PNP. Karte und Chart teilen sich den Abruf.
+// Over-Kurven der Top-Sturmfluten, je Schwelle eines typischen Ereignisses
+// (export_surge_events.py) und der letzten drei (update_recent_surges.py), cm ueber PNP. Karte und Chart teilen sich den Abruf.
 const EVENTS_URL = `${import.meta.env.BASE_URL}surge_events.json`;
 
 // Flut-Modus (Karten-Animation und Chart): Scheitel +-12 h.
@@ -22,9 +22,10 @@ export interface SurgeEvent {
 export interface Events {
   events: SurgeEvent[];
   typical: SurgeEvent[];
+  recent: SurgeEvent[];
 }
 
-const EMPTY: Events = { events: [], typical: [] };
+const EMPTY: Events = { events: [], typical: [], recent: [] };
 let cache: Promise<Events> | null = null;
 
 export function useEvents(): Events {
@@ -32,19 +33,23 @@ export function useEvents(): Events {
   useEffect(() => {
     cache ??= fetch(EVENTS_URL)
       .then((r) => (r.ok ? r.json() : {}))
-      .then((j: Partial<Events>) => ({ events: j.events ?? [], typical: j.typical ?? [] }))
+      .then((j: Partial<Events>) => ({
+        events: j.events ?? [],
+        typical: j.typical ?? [],
+        recent: j.recent ?? [],
+      }))
       .catch(() => EMPTY);
     cache.then(setEv);
   }, []);
   return ev;
 }
 
-/** Ereignis zum Szenario: Top-Sturmflut per Name (oder alter Rang), sonst typisches der Schwelle. */
+/** Ereignis zum Szenario: Top- oder letzte Sturmflut per Name (oder alter Rang), sonst typisches der Schwelle. */
 export function findEvent(s: Scenario | null, ev: Events): SurgeEvent | null {
   if (!s) return null;
   return (
     (s.kind === "event"
-      ? ev.events.find((x) => slug(x.label) === s.id || String(x.rank) === s.id)
+      ? [...ev.events, ...ev.recent].find((x) => slug(x.label) === s.id || String(x.rank) === s.id)
       : ev.typical.find((x) => x.stufe && slug(x.stufe) === slug(s.stufe))) ?? null
   );
 }

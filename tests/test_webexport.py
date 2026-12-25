@@ -87,6 +87,7 @@ def test_surge_lines_from_config():
         assert set(s) == {"rank", "label", "cm"}
         assert config.STURMFLUT_SCHEITEL_CM[s["rank"]] == (int(s["cm"]), s["label"])
     assert payload["surge_doc_url"] == config.STURMFLUT_DOC_URL
+    assert payload["recent_doc_url"] == config.LETZTE_STURMFLUTEN_DOC_URL
 
 
 def test_sturmflut_lines_from_config():

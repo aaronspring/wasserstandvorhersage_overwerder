@@ -539,7 +539,7 @@ interface ScenarioLevel {
   badge: string;
 }
 
-// Top-Sturmflut bzw. typisches echtes Ereignis der Schwelle: Over-Messkurve.
+// Top- oder letzte Sturmflut bzw. typisches echtes Ereignis der Schwelle: Over-Messkurve.
 function scenarioLevel(s: Scenario | null, ev: Events, gaugeZero: number): ScenarioLevel | null {
   const e = findEvent(s, ev);
   const level = e && buildEventLevel(e, gaugeZero);
@@ -548,7 +548,7 @@ function scenarioLevel(s: Scenario | null, ev: Events, gaugeZero: number): Scena
     ev: e,
     level,
     peak: Date.parse(e.peak),
-    badge: e.rank != null ? `#${e.rank} ${e.label}` : `${e.stufe}: ${e.label}`,
+    badge: [e.rank && `#${e.rank}`, e.stufe && `${e.stufe}:`, e.label].filter(Boolean).join(" "),
   };
 }
 
