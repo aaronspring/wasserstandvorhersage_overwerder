@@ -154,9 +154,12 @@ STURMFLUT_TYPISCH = {
 }
 # Namen fuer docs/LETZTE_STURMFLUTEN.md (update_recent_surges.py): Tag des
 # Scheitels (gesetzliche Zeit) -> Jahr-Sturmname. Ohne Eintrag heisst das
-# Ereignis nach seinem Datum.
+# Ereignis nach seinem Datum. Namen muessen eindeutig sein (Replay-Link): zwei
+# Sturmfluten desselben Sturms durchnummerieren.
 STURMFLUT_NAMEN = {
-    "2025-10-26": "2025-Joshua",
+    "2025-10-05": "2025-Detlef",
+    "2025-10-24": "2025-Joshua-1",
+    "2025-10-26": "2025-Joshua-2",
     "2026-10-26": "2026-Manja",
 }
 # Ausschnitt je Ereignis: so lange vor dem Scheitel, dass Vortiden und

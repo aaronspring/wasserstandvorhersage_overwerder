@@ -102,7 +102,7 @@ def build_events(s: pd.Series) -> dict:
     }
 
 
-def recent_peaks(s: pd.Series, n: int = 3) -> pd.Series:
+def recent_peaks(s: pd.Series, n: int = 5) -> pd.Series:
     """Scheitel der ``n`` juengsten Sturmfluten, juengste zuerst.
 
     Thw ab der Schwelle "Sturmflut", je Ereignis (Abstand < ``EVENT_GAP``) nur
@@ -117,7 +117,7 @@ def recent_peaks(s: pd.Series, n: int = 3) -> pd.Series:
     return peaks[done].iloc[::-1].head(n)
 
 
-def build_recent(s: pd.Series, n: int = 3) -> list[dict]:
+def build_recent(s: pd.Series, n: int = 5) -> list[dict]:
     """Abschnitt ``recent`` in ``surge_events.json``."""
     out = []
     for t in recent_peaks(s, n).index:

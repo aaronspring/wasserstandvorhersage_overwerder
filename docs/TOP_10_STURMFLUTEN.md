@@ -22,7 +22,7 @@ direkt gegenüber Overwerder) aus dem Langzeitarchiv. Einheiten: cm über PNP
 > **Siehe auch:** [`STURMFLUT_EDA.md`](STURMFLUT_EDA.md) — Häufigkeit,
 > Saisonalität und Trend *aller* Sturmfluten, die BSH-Klassifikation
 > (Sturmflut / schwere / sehr schwere) sowie „Wasser auf dem Gelände".
-> [`LETZTE_STURMFLUTEN.md`](LETZTE_STURMFLUTEN.md) — die letzten drei
+> [`LETZTE_STURMFLUTEN.md`](LETZTE_STURMFLUTEN.md) — die letzten fünf
 > Sturmfluten mit Animation.
 
 ## Ergebnis

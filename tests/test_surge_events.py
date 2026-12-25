@@ -57,9 +57,11 @@ def test_build_events_uses_config():
 
 
 def _recent_input() -> pd.Series:
-    """Fuenf Sturmfluten; die letzte ist nach dem Scheitel noch unvollstaendig."""
+    """Sieben Sturmfluten; die letzte ist nach dem Scheitel noch unvollstaendig."""
     peaks = [
-        ("2025-01-10 12:00", 950.0),
+        ("2024-12-20 07:00", 940.0),
+        ("2025-01-07 08:17", 905.0),
+        ("2025-10-05 14:03", 921.0),
         ("2025-10-26 18:16", 930.0),
         ("2026-01-02 01:45", 910.0),
         ("2026-03-01 12:00", 860.0),  # unter der Schwelle
@@ -70,9 +72,20 @@ def _recent_input() -> pd.Series:
     return s[s.index <= pd.Timestamp("2026-12-20 18:00", tz="UTC")]
 
 
+def test_surge_names_are_unique():
+    names = list(config.STURMFLUT_NAMEN.values())
+    assert len(names) == len(set(names))
+
+
 def test_build_recent_newest_first_threshold_and_complete():
     out = surge_events.build_recent(_recent_input())
-    assert [e["label"] for e in out] == ["2026-Manja", "2026-01-02", "2025-Joshua"]
+    assert [e["label"] for e in out] == [
+        "2026-Manja",
+        "2026-01-02",
+        "2025-Joshua-2",
+        "2025-Detlef",
+        "2025-01-07",
+    ]
     for e in out:
         assert max(v for _, v in e["series"]) == e["peak_cm"]
 

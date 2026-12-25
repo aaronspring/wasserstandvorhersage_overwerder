@@ -4,7 +4,7 @@ import { slug, type Scenario } from "./cursor";
 import type { Point } from "./types";
 
 // Over-Kurven der Top-Sturmfluten, je Schwelle eines typischen Ereignisses
-// (export_surge_events.py) und der letzten drei (update_recent_surges.py), cm ueber PNP. Karte und Chart teilen sich den Abruf.
+// (export_surge_events.py) und der letzten fuenf (update_recent_surges.py), cm ueber PNP. Karte und Chart teilen sich den Abruf.
 const EVENTS_URL = `${import.meta.env.BASE_URL}surge_events.json`;
 
 // Flut-Modus (Karten-Animation und Chart): Scheitel +-12 h.
