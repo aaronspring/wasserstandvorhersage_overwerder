@@ -1001,7 +1001,8 @@ export default function OverhakenMap({
             trocken
           </span>
         )}
-        <span className="muted">
+        <details className="muted foot-details">
+          <summary>Details</summary>
           Mit der Maus über das Diagramm fahren; ein Klick fixiert den
           Zeitpunkt (nächster Klick löst ihn), dann zeigt die Maus auf der Karte die
           Wassertiefe.
@@ -1050,7 +1051,7 @@ export default function OverhakenMap({
             </>
           )}
           .
-        </span>
+        </details>
       </div>
     </section>
   );

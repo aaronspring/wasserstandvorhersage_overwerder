@@ -299,7 +299,8 @@ export default function App() {
             </div>
           )}
           {data && (
-            <p className="chart-foot">
+            <details className="chart-foot foot-details">
+              <summary>Details</summary>
               Legende antippen blendet Linien aus · „Top-10 Sturmfluten" zeigt die
               historischen Scheitel, „Sturmflut-Stufen" die BSH-Klassen · ins Diagramm
               tippen zeigt die Werte je Linie · ziehen zoomt hinein · Übersichtsleiste
@@ -328,7 +329,7 @@ export default function App() {
           (WSV). Interpolation
               Zollenspieker ↔ St. Pauli auf Overwerder, kalibriert am Pegel Over. Keine
               amtliche Sturmflutwarnung.
-            </p>
+            </details>
           )}
         </main>
 
