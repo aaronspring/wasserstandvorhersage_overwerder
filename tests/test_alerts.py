@@ -7,6 +7,7 @@ Issue, Stufen-Aenderung, Entwarnung, vorbei. Kein Netz, kein GitHub noetig.
 
 import os
 import sys
+from dataclasses import replace
 
 import numpy as np
 import pandas as pd
@@ -355,3 +356,55 @@ def test_distance_lines_in_body_and_comments():
     ]
     for text in texts:
         assert "\n".join(alerts.distance_lines(900.0, THRESHOLDS)) in text
+
+
+def _reported(ev, comment_cm):
+    """Offenes Issue zu ``ev``, dessen letzter Kommentar ``comment_cm`` nannte."""
+    body = alerts.issue_body(replace(ev, comment_cm=comment_cm), "x")
+    return alerts.parse_open_issue(1, body)
+
+
+def test_plan_comments_on_peak_jump_without_stufe_change():
+    for peak, kind in [(867.0, "touch"), (868.0, "shift"), (836.0, "touch")]:
+        ev = _event(peak_cm=peak)
+        (action,) = alerts.plan([ev], [_reported(ev, 848.0)], NOW, THRESHOLDS)
+        assert (action.kind, action.tag) == (kind, kind == "shift")
+    ev = _event(peak_cm=840.0)
+    (action,) = alerts.plan([ev], [_reported(ev, 870.0)], NOW, THRESHOLDS)
+    assert (action.kind, action.prev_cm) == ("shift", 870.0)
+
+
+def test_small_steps_add_up_and_comment_resets_baseline():
+    iss = _reported(_event(peak_cm=840.0), None)
+    kinds = []
+    for peak in (850.0, 859.0, 861.0, 870.0):
+        (action,) = alerts.plan([_event(peak_cm=peak)], [iss], NOW, THRESHOLDS)
+        kinds.append(action.kind)
+        iss = alerts.parse_open_issue(1, alerts.issue_body(action.event, "x"))
+    assert kinds == ["touch", "touch", "shift", "touch"]
+    assert iss.comment_cm == 861.0
+
+
+def test_no_jump_comment_for_following_tide_after_peak():
+    # Gemeldeter Scheitel (883) ist vorbei, es folgt nur noch eine kleinere Tide.
+    iss = _reported(_event(peak_h=-1, peak_cm=883.0), None)
+    (action,) = alerts.plan([_event(peak_h=11, peak_cm=850.0)], [iss], NOW, THRESHOLDS)
+    assert action.kind == "touch"
+    marker = alerts.parse_open_issue(1, alerts.issue_body(action.event, "x"))
+    assert marker.comment_cm == 850.0
+
+
+def test_old_marker_without_comment_cm_uses_last_peak():
+    body = alerts.render_marker(_event(peak_cm=883.2)).replace(
+        ', "comment_cm": 883.2', ""
+    )
+    assert "comment_cm" not in body
+    assert alerts.parse_open_issue(1, body).comment_cm == 883.2
+
+
+def test_shift_comment_text():
+    text = alerts.shift_comment(
+        _event(peak_cm=883.2), 848.2, "x", thresholds=THRESHOLDS
+    )
+    assert "**Scheitel gestiegen:** 848 → **883 cm** (+35 cm)" in text
+    assert "- **Über Gelände-Marke:** 49 cm\n- **Unter Sturmflut:** 5 cm" in text

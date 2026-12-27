@@ -41,6 +41,9 @@ LOOKBACK = "14D"
 #: wenn er sie um HYSTERESE_CM klar überschreitet. So erzeugt eine Vorhersage,
 #: die knapp um eine Grenze pendelt, nicht Lauf für Lauf neue Issues/Kommentare.
 HYSTERESE_CM = 5.0
+#: Kommentar auch ohne Stufen-Änderung, wenn sich der Scheitel seit dem letzten
+#: Kommentar (bzw. dem Anlegen) um mindestens so viele cm geändert hat.
+SCHEITEL_SPRUNG_CM = 20
 
 
 @dataclass(frozen=True)
@@ -49,6 +52,8 @@ class Event:
 
     Alle Zeiten tz-aware UTC, ``peak_cm`` in cm über PNP, ``stufe`` die höchste
     erreichte Stufe aus :data:`sturmflut.STUFEN` (inkl. ``"Wasser auf Gelände"``).
+    ``comment_cm`` ist der zuletzt gemeldete Scheitel; ``None`` heißt, dass
+    dieser Lauf den aktuellen meldet.
     """
 
     start: pd.Timestamp
@@ -56,6 +61,7 @@ class Event:
     peak_time: pd.Timestamp
     peak_cm: float
     stufe: str
+    comment_cm: float | None = None
 
 
 @dataclass(frozen=True)
@@ -72,6 +78,7 @@ class OpenIssue:
     peak_time: pd.Timestamp
     stufe: str
     is_open: bool = True
+    comment_cm: float | None = None
 
 
 @dataclass(frozen=True)
@@ -80,7 +87,8 @@ class PlannedAction:
 
     ``kind``: ``"create"`` (neues Issue), ``"reopen"`` (geschlossenes Issue
     desselben Events wird wieder geöffnet), ``"change"`` (Stufe hat sich geändert,
-    Kommentar + Marker-Update), ``"touch"`` (unverändert, nur Marker/Fenster
+    Kommentar + Marker-Update), ``"shift"`` (Stufe gleich, Scheitel deutlich
+    verschoben, Kommentar mit ``prev_cm``), ``"touch"`` (unverändert, nur Marker/Fenster
     aktualisieren), ``"retract"`` (Event nicht mehr auf Gelände vorhergesagt ->
     Entwarnung + schließen), ``"passed"`` (Scheitel liegt in der Vergangenheit,
     kein künftiger Scheitel mehr -> schließen).
@@ -90,6 +98,7 @@ class PlannedAction:
     number: int | None = None
     event: Event | None = None
     prev_stufe: str | None = None
+    prev_cm: float | None = None
     tag: bool = False
 
 
@@ -195,6 +204,9 @@ def render_marker(event: Event) -> str:
         "peak_time": event.peak_time.isoformat(),
         "peak_cm": round(event.peak_cm, 1),
         "stufe": event.stufe,
+        "comment_cm": round(
+            event.peak_cm if event.comment_cm is None else event.comment_cm, 1
+        ),
     }
     return f"<!-- {MARKER_PREFIX}{json.dumps(payload, ensure_ascii=False)} -->"
 
@@ -218,6 +230,8 @@ def parse_open_issue(
             peak_time=pd.Timestamp(data["peak_time"]),
             stufe=str(data["stufe"]),
             is_open=is_open,
+            # Marker von vor SCHEITEL_SPRUNG_CM: ab dem letzten Stand zählen.
+            comment_cm=float(data.get("comment_cm", data["peak_cm"])),
         )
     except (KeyError, ValueError, json.JSONDecodeError):
         return None
@@ -255,6 +269,17 @@ def sticky_stufe(
     return order[i] if i >= 0 else None
 
 
+def _peak_jumped(event: Event, issue: OpenIssue, now: pd.Timestamp) -> bool:
+    """Scheitel seit dem letzten Kommentar um ``SCHEITEL_SPRUNG_CM`` geändert?
+
+    Nicht, wenn der gemeldete Scheitel schon vorbei ist: dann ist ``event`` nur
+    noch eine Folgetide desselben Sturms.
+    """
+    if issue.comment_cm is None or issue.peak_time < now:
+        return False
+    return abs(round(event.peak_cm) - round(issue.comment_cm)) >= SCHEITEL_SPRUNG_CM
+
+
 def plan(
     events: list[Event],
     issues: list[OpenIssue],
@@ -272,8 +297,9 @@ def plan(
     (neu oder wieder) wird nur an der echten Gelände-Marke (Events im Halte-Band
     ohne Treffer werden ignoriert); die Stufe eines laufenden Events folgt der
     Hysterese (:func:`sticky_stufe`), sodass eine um eine Grenze pendelnde
-    Vorhersage keine wechselnden Kommentare erzeugt. Offene Issues ohne aktuelles
-    (Halte-)Event werden entwarnt (künftig, aber klar unter der Marke) bzw. als
+    Vorhersage keine wechselnden Kommentare erzeugt. Bleibt die Stufe gleich,
+    folgt ein Kommentar erst ab ``SCHEITEL_SPRUNG_CM`` Änderung. Offene
+    Issues ohne aktuelles (Halte-)Event werden entwarnt (künftig, aber klar unter der Marke) bzw. als
     vorbei geschlossen (Scheitel bereits vergangen); geschlossene bleiben zu.
     """
     tol = pd.Timedelta(overlap_tol)
@@ -328,7 +354,22 @@ def plan(
                     tag=True,
                 )
             )
+        elif _peak_jumped(event, match, now):
+            actions.append(
+                PlannedAction(
+                    "shift",
+                    number=match.number,
+                    event=event,
+                    prev_stufe=match.stufe,
+                    prev_cm=match.comment_cm,
+                    tag=True,
+                )
+            )
         else:
+            # Vergleichswert behalten, sonst blieben kleine Schritte unbemerkt.
+            # Ist der gemeldete Scheitel vorbei, zählt ab jetzt die Folgetide.
+            if match.peak_time >= now:
+                event = replace(event, comment_cm=match.comment_cm)
             actions.append(
                 PlannedAction(
                     "touch",
@@ -439,7 +480,8 @@ def issue_body(
         "",
         "Ein Issue pro Sturmflut-Event (neues Issue erst ab 2 Tagen Abstand). "
         "Scheitel und Stand werden bei jedem Lauf aktualisiert; bei "
-        "Stufen-Änderung, Entwarnung oder Wiedereröffnung folgt ein Kommentar.",
+        f"Stufen-Änderung, Scheitel-Änderung ab {SCHEITEL_SPRUNG_CM} cm, Entwarnung "
+        "oder Wiedereröffnung folgt ein Kommentar.",
         "",
         render_marker(event),
     ]
@@ -461,6 +503,30 @@ def change_comment(
     return "\n".join(
         [
             f"@{mention} — **{verb}:** {prev} → **{event.stufe}**.",
+            "",
+            f"- **Neuer Scheitel:** {fmt_local(event.peak_time)} "
+            f"({_height_line(event, gauge_zero_m_nhn)})",
+            *distance_lines(event.peak_cm, thresholds),
+        ]
+    )
+
+
+def shift_comment(
+    event: Event,
+    prev_cm: float,
+    mention: str,
+    *,
+    gauge_zero_m_nhn: float | None = None,
+    thresholds: dict[str, float] | None = None,
+) -> str:
+    """Kommentar bei deutlich geändertem Scheitel ohne neue Stufe."""
+    diff = round(event.peak_cm) - round(prev_cm)
+    verb = "gestiegen" if diff > 0 else "gesunken"
+    return "\n".join(
+        [
+            f"@{mention} — **Scheitel {verb}:** {prev_cm:.0f} → "
+            f"**{event.peak_cm:.0f} cm** ({diff:+d} cm), Stufe unverändert: "
+            f"{event.stufe}.",
             "",
             f"- **Neuer Scheitel:** {fmt_local(event.peak_time)} "
             f"({_height_line(event, gauge_zero_m_nhn)})",
