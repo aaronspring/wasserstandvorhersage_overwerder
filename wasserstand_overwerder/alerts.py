@@ -299,8 +299,9 @@ def plan(
     Hysterese (:func:`sticky_stufe`), sodass eine um eine Grenze pendelnde
     Vorhersage keine wechselnden Kommentare erzeugt. Bleibt die Stufe gleich,
     folgt ein Kommentar erst ab ``SCHEITEL_SPRUNG_CM`` Änderung. Offene
-    Issues ohne aktuelles (Halte-)Event werden entwarnt (künftig, aber klar unter der Marke) bzw. als
-    vorbei geschlossen (Scheitel bereits vergangen); geschlossene bleiben zu.
+    Issues ohne aktuelles (Halte-)Event werden entwarnt (künftig,
+    aber klar unter der Marke) bzw. als vorbei geschlossen (Scheitel bereits
+    vergangen); geschlossene bleiben zu.
     """
     tol = pd.Timedelta(overlap_tol)
     actions: list[PlannedAction] = []
