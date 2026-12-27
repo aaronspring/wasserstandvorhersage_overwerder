@@ -66,7 +66,9 @@ kein Netz).
 (Scheitel ≥ `WASSER_AUF_GELAENDE_OVER_CM`), wird **ein** GitHub-Issue pro Event
 (Sturm-Cluster, 48 h) angelegt und `@aaronspring` getaggt. Bei jeder Stufen-
 Änderung (Sturmflut/schwere/sehr schwere, hoch **oder** runter) folgt ein
-Kommentar mit erneutem Tag; ist das Event nicht mehr auf dem Gelände (Entwarnung)
+Kommentar mit erneutem Tag, ebenso ohne neue Stufe, wenn sich der Scheitel seit
+dem letzten Kommentar um ≥ `alerts.SCHEITEL_SPRUNG_CM` (20 cm) geändert hat
+(Vergleichswert `comment_cm` im Marker); ist das Event nicht mehr auf dem Gelände (Entwarnung)
 oder der Scheitel vorbei, wird kommentiert und das Issue geschlossen. Jeder Lauf
 aktualisiert Titel/Body still mit aktuellem Scheitel (Zeit, Höhe) und Stand
 (Deploy-Zeit, `generated_at`). Body und Stufen-/Wiedereröffnungs-Kommentare nennen

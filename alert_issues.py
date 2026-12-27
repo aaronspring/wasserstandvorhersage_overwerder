@@ -11,6 +11,7 @@ gleicht sie mit den Alarm-Issues (offen und kürzlich geschlossen) ab:
 * jeder Lauf   -> Titel/Body mit aktuellem Scheitel, Abstand zu Gelände-Marke/Sturmflut-
   Stufen (cm) und Stand (``generated_at``),
 * Stufen-Änderung (Sturmflut/schwere/...) -> Kommentar mit erneuter Erwähnung,
+* Scheitel ab 20 cm anders als beim letzten Kommentar -> ebenso,
 * nicht mehr auf Gelände / Scheitel vorbei -> Kommentar + Issue schließen.
 
 Läuft im Deploy-Workflow direkt nach ``export_web.py``. Ohne ``--dry-run`` wird
@@ -148,6 +149,22 @@ def _execute(
             thresholds=thresholds,
         )
         print(f"{prefix}CHANGE  #{action.number}  {action.prev_stufe} -> {ev.stufe}")
+        if not dry:
+            gh.update_issue(action.number, title=title, body=body)
+            gh.comment(action.number, comment)
+
+    elif action.kind == "shift":
+        comment = alerts.shift_comment(
+            ev,
+            action.prev_cm,
+            args.mention,
+            gauge_zero_m_nhn=gauge_zero,
+            thresholds=thresholds,
+        )
+        print(
+            f"{prefix}SHIFT   #{action.number}  "
+            f"{action.prev_cm:.0f} -> {ev.peak_cm:.0f} cm"
+        )
         if not dry:
             gh.update_issue(action.number, title=title, body=body)
             gh.comment(action.number, comment)
