@@ -385,10 +385,10 @@ function depthRgb(cm: number): [number, number, number] {
 const css = ([r, g, b]: [number, number, number]) => `rgb(${r},${g},${b})`;
 
 // Kartenstile fuer den Gelaende-Hintergrund (Wasser wird immer darueber gelegt).
-export type MapStyle = "hoehe" | "satellit" | "atlas";
+export type MapStyle = "hoehe" | "luftbild" | "atlas";
 export const MAP_STYLES: { key: MapStyle; label: string; title: string }[] = [
   { key: "hoehe", label: "Höhen", title: "Höhenstufen grün → gelb → braun, mit Schummerung" },
-  { key: "satellit", label: "Satellit", title: "Luftbild (DOP, LGV Hamburg)" },
+  { key: "luftbild", label: "Luftbild", title: "Luftbild (DOP, LGV Hamburg)" },
   { key: "atlas", label: "Atlas", title: "Heller Kartenstil mit 1-m-Höhenlinien" },
 ];
 const isStyle = (v: unknown): v is MapStyle => MAP_STYLES.some((m) => m.key === v);
@@ -443,8 +443,8 @@ function paint(
   const img = ctx.createImageData(w, h);
   const px = img.data;
   const atlas = style === "atlas";
-  // Satellit: nur das Hochwasser auf das Luftbild legen, Rest transparent.
-  const photo = style === "satellit";
+  // Luftbild: nur das Hochwasser auf das Luftbild legen, Rest transparent.
+  const photo = style === "luftbild";
   const river: number[] = atlas ? [170, 211, 223] : [120, 172, 214];
   const other: number[] = atlas ? [190, 222, 232] : [150, 190, 220];
   const sand: number[] = atlas ? [240, 226, 190] : SAND;
@@ -571,7 +571,7 @@ export default function OverhakenMap({
     } catch {
       // ohne Speicher: Standardstil
     }
-    return "satellit";
+    return "luftbild";
   });
   const chooseStyle = (v: MapStyle) => {
     setStyle(v);
@@ -681,9 +681,9 @@ export default function OverhakenMap({
   useScenarioEnd(zoom.reset);
 
   // Ohne Luftbild im Asset (WMS beim Erzeugen nicht erreichbar) waere der
-  // Satellit-Stil leer -> dann Hoehen zeigen.
+  // Luftbild-Stil leer -> dann Hoehen zeigen.
   const hasPhoto = !!grid?.a.photo;
-  const style: MapStyle = chosenStyle === "satellit" && grid && !hasPhoto ? "hoehe" : chosenStyle;
+  const style: MapStyle = chosenStyle === "luftbild" && grid && !hasPhoto ? "hoehe" : chosenStyle;
 
   // Hoechstens einmal pro Bildschirmbild neu zeichnen (Hover feuert oefter).
   useEffect(() => {
@@ -830,9 +830,9 @@ export default function OverhakenMap({
               className={`chart-btn${style === m.key ? " on" : ""}`}
               aria-pressed={style === m.key}
               title={
-                m.key === "satellit" && !hasPhoto ? "Luftbild nicht verfügbar" : m.title
+                m.key === "luftbild" && !hasPhoto ? "Luftbild nicht verfügbar" : m.title
               }
-              disabled={m.key === "satellit" && !hasPhoto}
+              disabled={m.key === "luftbild" && !hasPhoto}
               onClick={() => chooseStyle(m.key)}
             >
               {m.label}
@@ -881,7 +881,7 @@ export default function OverhakenMap({
           className="map-layers"
           style={{ transform: `translate(${v.x}px, ${v.y}px) scale(${v.k})` }}
         >
-          {style === "satellit" && a.photo && (
+          {style === "luftbild" && a.photo && (
             <img src={`${import.meta.env.BASE_URL}${a.photo.file}`} alt="" draggable={false} />
           )}
           <canvas ref={canvas} width={a.width} height={a.height} />
@@ -970,9 +970,9 @@ export default function OverhakenMap({
             </button>
           )}
         </div>
-        {style === "satellit" && a.photo && (
+        {style === "luftbild" && a.photo && (
           <span className="map-badge">
-            Satellitenbild {a.photo.credit.match(/\d{4}/)?.[0] ?? ""}
+            Luftbild {a.photo.credit.match(/\d{4}/)?.[0] ?? ""}
           </span>
         )}
         {probe && probeText && (

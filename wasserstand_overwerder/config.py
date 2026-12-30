@@ -322,7 +322,7 @@ SOIL_GW_DAYS = 3.0
 # h 0,3 m, n 0,05, Gefaelle 1 promille -> ~0,3 m/s). Verzoegerung je Zelle =
 # Fliessweg vom Strom / v (inundation.travel_distance).
 INUNDATION_FLOW_M_S = 0.3
-# Luftbild (DOP, belaubt) fuer den Satelliten-Stil der Web-Karte: LGV-WMS
+# Luftbild (DOP, belaubt) fuer den Luftbild-Stil der Web-Karte: LGV-WMS
 # Zeitreihe, Jahr per TIME. 2022 stammt von Pleiades (geschlossene Lizenz) ->
 # nur LGV-Befliegungen verwenden. Datenlizenz Deutschland - Namensnennung 2.0.
 DOP_WMS_URL = "https://geodienste.hamburg.de/wms_dop_zeitreihe_belaubt"
