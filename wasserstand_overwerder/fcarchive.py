@@ -48,12 +48,15 @@ def forecast_frame(series: dict[str, pd.Series], issued_at: pd.Timestamp):
 def run_frame(
     issued_at: pd.Timestamp,
     params: Params,
-    bias_cm: float,
+    target: pd.Series,
     up: pd.Series,
     down: pd.Series,
     git_sha: str | None = None,
 ) -> pd.DataFrame:
-    """Eine Zeile zum Lauf: Parameter, abgezogener Bias (NaN = keiner), Herkunft."""
+    """Eine Zeile zum Lauf: Parameter, abgezogener Bias (NaN = keiner), Herkunft.
+
+    Bias aus ``target.attrs`` (``model.correct_bias``), BSH-Zeit aus ``up``/``down``.
+    """
 
     def run_at(s: pd.Series) -> pd.Timestamp:
         return pd.to_datetime(s.attrs.get("bsh_run_at"), utc=True)
@@ -67,7 +70,8 @@ def run_frame(
         "a_up": a_up,
         "a_down": a_down,
         "offset_cm": float(params.offset_cm),
-        "bias_cm": float(bias_cm),
+        "bias_hw_cm": float(target.attrs.get("bias_hw_cm", np.nan)),
+        "bias_lw_cm": float(target.attrs.get("bias_lw_cm", np.nan)),
         "git_sha": git_sha,
     }
     # Feste Typen, sonst wechselt das Parquet-Schema, sobald ein Feld leer ist.

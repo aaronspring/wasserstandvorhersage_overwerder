@@ -18,7 +18,15 @@ from dataclasses import asdict, dataclass
 import numpy as np
 import pandas as pd
 
-from .config import BIAS_WINDOW_H, ELBE_KM, OBS_MAX_GAP_MINUTES
+from .config import (
+    BIAS_FADE,
+    BIAS_TIDES,
+    BIAS_WINDOW_H,
+    ELBE_KM,
+    EXTREME_WINDOW_MINUTES,
+    OBS_MAX_GAP_MINUTES,
+)
+from .sturmflut import tidal_highs
 
 GRID = "1min"
 
@@ -202,3 +210,102 @@ def recent_bias_cm(
     if len(df) < min_coverage * hours * 60:
         return float("nan")
     return float((df["pred"] - df["obs"]).mean())
+
+
+@dataclass
+class TideBias:
+    """Modellfehler (Modell - Messung) getrennt nach Hoch- und Niedrigwasser."""
+
+    hw_cm: float  # mittlerer Fehler der letzten Hochwasser-Scheitel
+    lw_cm: float  # mittlerer Fehler der letzten Niedrigwasser
+    hw_level: float  # mittlere Hoehe dieser Hochwasser (cm ueber PNP)
+    lw_level: float
+
+    def apply(self, target: pd.Series) -> pd.Series:
+        """Bias abziehen: voll am Scheitel, ueber BIAS_FADE des Hubs auf 0 fallend."""
+        w = (target - self.lw_level) / (self.hw_level - self.lw_level)
+        near_hw = (1 - (1 - w) / BIAS_FADE).clip(0, 1)
+        near_lw = (1 - w / BIAS_FADE).clip(0, 1)
+        return target - near_hw * self.hw_cm - near_lw * self.lw_cm
+
+
+def _last_extreme_errors(
+    est: pd.Series, obs: pd.Series, n: int
+) -> tuple[float, float] | None:
+    """(mittlerer Fehler, mittlere Hoehe) der letzten n Hochwasser, sonst None.
+
+    Nur Hochwasser mit lueckenlosem Fenster in Modell und Messung zaehlen; das
+    schliesst auch Scheinscheitel am Rand einer Messluecke aus.
+    """
+    win = pd.Timedelta(minutes=EXTREME_WINDOW_MINUTES)
+    full = 2 * EXTREME_WINDOW_MINUTES + 1
+    found = []
+    for t, level in tidal_highs(obs, min_height_cm=-np.inf)[::-1].items():
+        e = est[t - win : t + win]
+        if e.count() == full and obs[t - win : t + win].count() == full:
+            found.append((e.max() - level, level))
+        if len(found) == n:
+            error, height = np.mean(found, axis=0)
+            return float(error), float(height)
+    return None
+
+
+def tide_bias(
+    up: pd.Series,
+    down: pd.Series,
+    target: pd.Series,
+    params: Params,
+    n: int = BIAS_TIDES,
+) -> TideBias | None:
+    """Fehler der letzten n Hoch- und Niedrigwasser aus gemessenen Pegeln.
+
+    up/down/target: Messungen Zollenspieker, St. Pauli, Over. None, wenn nicht
+    genug vollstaendig gemessene Tiden vorliegen.
+    """
+    f, tau, gap = params.frac, params.tau_minutes, OBS_MAX_GAP_MINUTES
+    a_up, a_down = params.weights()
+    est = (
+        a_up * _on_grid(up, shift_minutes=-tau * f, max_gap_minutes=gap)
+        + a_down * _on_grid(down, shift_minutes=tau * (1.0 - f), max_gap_minutes=gap)
+        + params.offset_cm
+    )
+    obs = _on_grid(target, max_gap_minutes=gap)
+    if est.empty or obs.empty:
+        return None
+    high = _last_extreme_errors(est, obs, n)
+    low = _last_extreme_errors(-est, -obs, n)  # Niedrigwasser = gespiegelt
+    if high is None or low is None:
+        return None
+    return TideBias(high[0], -low[0], high[1], -low[1])
+
+
+def correct_bias(
+    target: pd.Series, params: Params, obs: dict[str, pd.Series]
+) -> tuple[pd.Series, str]:
+    """Vorhersage mit den juengsten Messungen korrigieren: (Kurve, Logtext).
+
+    obs: vorhandene Messungen je Pegel (over, zollenspieker, st_pauli). Reichen
+    sie nicht fuer den Tide-Bias, gilt das Mittel einer Tideperiode, sonst bleibt
+    die Vorhersage unveraendert. Der abgezogene Bias steht fuers Archiv in
+    ``attrs`` (``bias_hw_cm``, ``bias_lw_cm``; beim Mittel gleich).
+    """
+    if "over" not in obs:
+        return target, "Bias-Korrektur uebersprungen: keine Messung am Pegel Over"
+    if {"zollenspieker", "st_pauli"} <= obs.keys():
+        bias = tide_bias(obs["zollenspieker"], obs["st_pauli"], obs["over"], params)
+        if bias is not None:
+            out = bias.apply(target)
+            out.attrs.update(bias_hw_cm=bias.hw_cm, bias_lw_cm=bias.lw_cm)
+            return out, (
+                f"Bias-Korrektur: Hochwasser {bias.hw_cm:+.1f} cm, Niedrigwasser "
+                f"{bias.lw_cm:+.1f} cm (Modell - Messung, letzte {BIAS_TIDES} Tiden)"
+            )
+    mean = recent_bias_cm(target, obs["over"])
+    if np.isnan(mean):
+        return target, "Bias-Korrektur uebersprungen: zu wenig Messungen"
+    out = target - mean
+    out.attrs.update(bias_hw_cm=mean, bias_lw_cm=mean)
+    return out, (
+        f"Bias-Korrektur (Rueckfall): {mean:+.1f} cm "
+        f"(Modell - Messung, letzte {BIAS_WINDOW_H:g} h)"
+    )

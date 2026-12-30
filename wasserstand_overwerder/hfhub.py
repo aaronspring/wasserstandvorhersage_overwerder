@@ -183,8 +183,11 @@ ueber PNP. Der Anfang der BSH-Kurven ist an die letzte Messung angeglichen.
 | `issued_at` | Zeitpunkt des Abrufs |
 | `bsh_zollenspieker_at`, `bsh_st_pauli_at` | `forecast_timestamp` der BSH-Kurve |
 | `tau_minutes`, `a_up`, `a_down`, `offset_cm` | Parameter der Interpolation |
-| `bias_cm` | abgezogener Bias, leer = keine Korrektur |
+| `bias_hw_cm`, `bias_lw_cm` | an Hoch- und Niedrigwasser abgezogener Bias |
 | `git_sha` | Stand des Codes |
+
+Zwischen den Scheiteln laeuft der Bias auf 0 aus. Beide Werte gleich: Mittel einer
+Tide, von der ganzen Kurve abgezogen. Leer: keine Korrektur.
 
 **`observations`**: Messung am Pegel St. Pauli (`time`, `station`, `w_cm_pnp`),
 Quelle: PEGELONLINE, ungepruefte Rohdaten. Over und Zollenspieker liegen im Dataset
