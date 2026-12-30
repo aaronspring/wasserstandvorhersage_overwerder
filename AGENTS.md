@@ -18,6 +18,7 @@ wasserstand_overwerder/
   pegelonline.py  Beobachtungen (W, cm über PNP) von PEGELONLINE (rollierende 31 Tage)
   history.py      Langzeitarchiv seit 2000 (minuetlich) -> jaehrl. Parquet-Dataset
   hfhub.py        Upload des Parquet-Datasets zu Hugging Face (optionales Extra "hf")
+  fcarchive.py    Vorhersage-Archiv: Laeufe als Tabelle, Scheitelfehler je Vorlaufzeit (netzfrei)
   bsh.py          BSH-Vorhersagen via OGC API Features (Laufzeit-Discovery)
   model.py        Interpolation (Params, interpolate, calibrate, recent_bias_cm)
   sturmflut.py    Thw-Erkennung + BSH-Klassifikation + Trend (netzfrei, testbar)
@@ -38,6 +39,8 @@ update_recent_surges.py CLI: letzte 5 Sturmfluten -> docs/LETZTE_STURMFLUTEN.md 
 .claude/skills/update-sturmfluten/  Skill: Top 10 und letzte 5 nach einer Sturmflut aktualisieren
 build_history.py  CLI: voller Backfill des jaehrl. Parquet-Archivs (einmalig)
 update_history.py CLI: inkrementelles Monatsupdate (nur juengste year=YYYY -> HF)
+archive_forecast.py CLI: Vorhersage dieses Laufs -> HF-Dataset (im Deploy, ein Lauf je 6 h)
+verify_forecast.py CLI: archivierte Vorhersagen gegen die Pegel pruefen (Netz/HF)
 web/              React+Vite+TS Single-Page-App (Recharts), Deploy nach GitHub Pages
 web/scripts/og-image.mjs  Social-Preview: web/public/og-image.jpg (1200x630, og:image in web/index.html)
                   + docs/github-social-preview.jpg (1280x640, Repo-Settings); eingecheckt, nur bei
@@ -50,6 +53,7 @@ tests/test_sturmflut.py  Synthetik-Tests fuer Thw/Klassifikation/Trend (netzwerk
 tests/test_webexport.py  Struktur-Tests fuer data.json (netzwerkfrei)
 tests/test_history.py    Parsing/Parquet-Tests fuers Archiv (netzwerkfrei)
 tests/test_hfhub.py      Dataset-Card/Upload-Pattern-Tests (netzwerkfrei)
+tests/test_fcarchive.py  Vorhersage-Archiv und Verifikation (netzwerkfrei)
 tests/test_surge_events.py Ereignis-Kurven fuer die Karte (netzwerkfrei)
 tests/test_alerts.py     Event-Erkennung + Issue-Abgleich (plan), netzwerkfrei
 tests/test_inundation.py Flussbett (DGM-W), Ueberlaufhoehe, Bodenparameter (netzfrei)
@@ -107,6 +111,7 @@ uv run python inundation.py               # Karten-Asset + Luftbild (eingecheckt
 uv run python export_web.py --demo --demo-surge-cm 220 --out web/public  # Demo mit Sturmflut fuer die Karte
 uv run python export_surge_events.py      # Top-Sturmflut-Kurven -> web/public/surge_events.json (Netz/HF, Extra hf)
 uv run python update_recent_surges.py     # nach einer Sturmflut: letzte 5 -> Doku + surge_events.json (Netz)
+uv run --extra hf python verify_forecast.py  # Scheitelfehler je Vorlaufzeit aus dem Archiv (Netz/HF)
 cd web && npm ci && npm run build        # Frontend bauen (Typecheck + Vite)
 cd web && npm run dev                    # Frontend lokal (data.json vorher erzeugen)
 ```
@@ -183,6 +188,10 @@ cd web && npm run dev                    # Frontend lokal (data.json vorher erze
   - Workflow `.github/workflows/history.yml`: monatlich inkrementell (Cron),
     `workflow_dispatch` mit `mode=full` fuer den Backfill; Repo-Secret
     `HF_TOKEN`. Nicht ins Git-Repo committen (zu gross).
+- **Vorhersage-Archiv:** `config.FORECAST_HF_REPO`, eigenes Dataset (anderes Schema
+  als das Pegel-Archiv). `export_web.py --forecast-out` schreibt den Lauf,
+  `archive_forecast.py` laedt je 6-h-Fenster den ersten hoch. `issued_at` ist der
+  Abrufzeitpunkt, nicht der BSH-Lauf.
 - **Gelaende (DGM1, `inundation.py`):** Methodik in `docs/INUNDATION.md`.
   Python erzeugt nur das statische Asset der Web-Karte; Zeitpunkte und
   Tiefen rechnet der Browser. Over-PNP ist **-5,098 m NHN** (`config.OVER_PNP_NHN_M`),

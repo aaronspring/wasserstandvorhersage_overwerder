@@ -17,7 +17,7 @@ import os
 
 import pandas as pd
 
-from wasserstand_overwerder import config, model, pegelonline, webexport
+from wasserstand_overwerder import config, fcarchive, model, pegelonline, webexport
 from wasserstand_overwerder.bsh import BSHClient
 
 
@@ -49,6 +49,11 @@ def main() -> None:
         type=float,
         default=0.0,
         help="--demo: Windstau in cm ~18 h nach jetzt (z. B. 220 fuer Overhaken)",
+    )
+    ap.add_argument(
+        "--forecast-out",
+        metavar="PARQUET",
+        help="Vorhersagen dieses Laufs zusaetzlich fuers Archiv schreiben",
     )
     args = ap.parse_args()
 
@@ -99,6 +104,12 @@ def main() -> None:
                 f"(Modell - Beobachtung, letzte {config.BIAS_WINDOW_H:g} h)"
             )
             target = target - bias
+    if args.forecast_out:
+        frame = fcarchive.forecast_frame(
+            {"overwerder": target, "zollenspieker": up, "st_pauli": down}, now
+        )
+        os.makedirs(os.path.dirname(args.forecast_out) or ".", exist_ok=True)
+        frame.to_parquet(args.forecast_out, index=False)
     payload = webexport.build_payload(
         target=target,
         over=over,

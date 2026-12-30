@@ -11,7 +11,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from .config import GITHUB_REPO_URL, PEGELONLINE_HF_REPO
+from .config import FORECAST_HF_REPO, GITHUB_REPO_URL, PEGELONLINE_HF_REPO
 
 # Dateien, die zusaetzlich zu den year=YYYY/-Partitionen ins Repo gehoeren.
 _DATASET_CARD = "README.md"
@@ -134,3 +134,67 @@ def upload_dataset(
         commit_message=commit_message,
     )
     return f"https://huggingface.co/datasets/{repo_id}"
+
+
+def forecast_card() -> str:
+    """Dataset-Card des Vorhersage-Archivs."""
+    return f"""---
+license: cc-by-4.0
+language:
+  - de
+tags:
+  - hydrology
+  - tide
+  - elbe
+  - forecast
+pretty_name: Wasserstandsvorhersagen Overwerder (Tideelbe)
+configs:
+  - config_name: default
+    data_files: "year=*/*.parquet"
+---
+
+# Archivierte Wasserstandsvorhersagen Overwerder
+
+Nicht amtlich. Quellcode: [{GITHUB_REPO_URL}]({GITHUB_REPO_URL})
+
+Etwa alle 6 h ein Lauf mit der BSH-Kurvenvorhersage fuer `zollenspieker` und
+`st_pauli` (Quelle: BSH, CC BY 4.0) und der daraus interpolierten Vorhersage
+`overwerder`.
+
+| Spalte | Bedeutung |
+|--------|-----------|
+| `issued_at` | Zeitpunkt des Abrufs (UTC), nicht der BSH-Modelllauf |
+| `time` | Vorhersagezeitpunkt (UTC), alle 10 min |
+| `station` | `overwerder`, `zollenspieker`, `st_pauli` |
+| `w_cm_pnp` | Wasserstand in cm ueber PNP |
+"""
+
+
+def upload_forecast(
+    file: str | Path, path_in_repo: str, repo_id: str = FORECAST_HF_REPO
+) -> bool:
+    """Einen Vorhersagelauf ablegen; False, wenn ``path_in_repo`` schon existiert.
+
+    Legt Dataset und Dataset-Card beim ersten Mal an. Auth ueber ``HF_TOKEN``.
+    """
+    from huggingface_hub import HfApi  # optionale Abhaengigkeit
+
+    api = HfApi()
+    if api.file_exists(repo_id, path_in_repo, repo_type="dataset"):
+        return False
+    if not api.file_exists(repo_id, _DATASET_CARD, repo_type="dataset"):
+        api.create_repo(repo_id, repo_type="dataset", exist_ok=True)
+        api.upload_file(
+            path_or_fileobj=forecast_card().encode(),
+            path_in_repo=_DATASET_CARD,
+            repo_id=repo_id,
+            repo_type="dataset",
+        )
+    api.upload_file(
+        path_or_fileobj=str(file),
+        path_in_repo=path_in_repo,
+        repo_id=repo_id,
+        repo_type="dataset",
+        commit_message=f"Vorhersage {path_in_repo}",
+    )
+    return True

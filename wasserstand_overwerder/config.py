@@ -44,6 +44,11 @@ PEGELONLINE_HISTORY_TZ = "Europe/Berlin"
 PEGELONLINE_ARCHIVE_STATIONS = ("zollenspieker", "over")
 # Hugging-Face-Dataset, in dem das Parquet-Archiv gehostet wird.
 PEGELONLINE_HF_REPO = "aaronspring/elbe-pegel-over-zollenspieker-minutely-since-2000"
+# Vorhersage-Archiv (fcarchive.py). Eigenes Dataset: anderes Schema, und
+# read_parquet auf das Pegel-Dataset liest dort alle Dateien.
+FORECAST_HF_REPO = "aaronspring/elbe-overwerder-wasserstandsvorhersagen"
+# Ein archivierter Lauf je so vielen Stunden; BSH rechnet nur wenige Male am Tag.
+FORECAST_SLOT_H = 6
 
 # BSH WaterLevelForecast (OGC API Features, CC BY 4.0)
 BSH_BASE = "https://gdi.bsh.de/ldproxy/rest/services/WaterLevelForecast"
