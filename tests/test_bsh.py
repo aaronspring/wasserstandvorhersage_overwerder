@@ -174,3 +174,8 @@ if __name__ == "__main__":
             fn()
             print(f"ok  {name}")
     print("Alle BSH-Tests bestanden.")
+
+
+def test_forecast_carries_bsh_run_time():
+    s = _mock_client().forecast("st_pauli")
+    assert s.attrs["bsh_run_at"] == "2026-07-03T05:19:22+00:00"
