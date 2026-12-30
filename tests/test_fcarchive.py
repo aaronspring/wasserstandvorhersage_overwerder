@@ -1,10 +1,11 @@
-"""Vorhersage-Archiv: Tabelle, Dateipfad und Scheitelfehler (netzwerkfrei)."""
+"""Vorhersage-Archiv: Tabellen, Dateien und Fehlermasse (netzwerkfrei)."""
 
 import numpy as np
 import pandas as pd
 import pytest
 
 from wasserstand_overwerder import fcarchive, hfhub
+from wasserstand_overwerder.model import Params
 
 M2_H = 12.42
 T0 = pd.Timestamp("2026-06-01", tz="UTC")
@@ -27,13 +28,33 @@ def test_forecast_frame_only_future_every_10_min():
     assert row["w_cm_pnp"] == round(tide()[row["time"]], 1)  # Wert, kein Mittel
 
 
-def test_slot_path_groups_six_hours():
-    first = fcarchive.slot_path(pd.Timestamp("2026-12-31 18:20", tz="UTC"))
-    assert first == "year=2026/2026-12-31T18Z.parquet"
-    assert fcarchive.slot_path(pd.Timestamp("2026-12-31 23:59", tz="UTC")) == first
-    # 00:30 MEZ gehoert noch ins UTC-Vorjahr
-    berlin = pd.Timestamp("2027-01-01 00:30", tz="Europe/Berlin")
-    assert fcarchive.slot_path(berlin) == first
+def test_run_roundtrip_keeps_schema_when_fields_are_empty(tmp_path):
+    up = tide()
+    up.attrs["bsh_run_at"] = "2026-06-01T04:19:22+00:00"
+    known = fcarchive.run_frame(T0, Params(offset_cm=2), 1.5, up, up, "abc")
+    empty = fcarchive.run_frame(
+        T0 + pd.Timedelta(days=214), Params(), float("nan"), tide(), tide()
+    )
+    for run in (known, empty):
+        fc = fcarchive.forecast_frame({"overwerder": tide()}, run["issued_at"][0])
+        fcarchive.write_run(tmp_path, fc, run)
+    names = {p.relative_to(tmp_path).as_posix() for p in tmp_path.glob("runs/*/*")}
+    assert names == {
+        "runs/year=2026/2026-06-01T000000Z.parquet",
+        "runs/year=2027/2027-01-01T000000Z.parquet",
+    }
+    back = pd.read_parquet(tmp_path / "runs").sort_values("issued_at")
+    assert back["bias_cm"].isna().tolist() == [False, True]
+    assert back["bsh_st_pauli_at"].iloc[0] == pd.Timestamp("2026-06-01T04:19:22Z")
+    assert back["a_up"].iloc[0] + back["a_down"].iloc[0] == pytest.approx(1)
+
+
+def test_observation_days_only_complete(tmp_path):
+    obs = tide()[T0 + pd.Timedelta(hours=5) : T0 + pd.Timedelta(days=3, hours=2)]
+    assert fcarchive.write_observation_days(tmp_path, obs, "st_pauli") == 2
+    files = sorted(tmp_path.glob("observations/year=2026/*.parquet"))
+    assert [f.stem for f in files] == ["2026-06-02_st_pauli", "2026-06-03_st_pauli"]
+    assert all(len(pd.read_parquet(f)) == 24 * 60 for f in files)
 
 
 def test_peak_errors_by_lead():
@@ -47,19 +68,49 @@ def test_peak_errors_by_lead():
     assert table["bias"].to_numpy() == pytest.approx(-7, abs=0.3)
 
 
-def test_upload_forecast_skips_existing(monkeypatch):
+def test_peak_needs_measured_window():
+    # Pegelausfall ueber einem Hochwasser und Reihenende auf der Flutflanke:
+    # beides darf keinen Scheitel ergeben.
+    rng = np.random.default_rng(0)
+    obs = (tide() + rng.normal(0, 2, 8 * 24 * 60)).round()
+    crest = T0 + pd.Timedelta(hours=2 * M2_H)
+    gap = abs(obs.index - crest) < pd.Timedelta(hours=2)
+    obs = obs[~gap][: T0 + pd.Timedelta(hours=5 * M2_H - 1.5)]
+    highs = fcarchive.observed_highs(obs)
+    hours = (highs.index - T0).total_seconds() / 3600 / M2_H
+    assert hours.to_numpy() == pytest.approx([1, 3, 4], abs=0.1)
+
+
+def test_curve_errors_and_monthly():
+    issued = T0 + pd.Timedelta(hours=2)
+    archive = fcarchive.forecast_frame({"overwerder": tide(4)}, issued)
+    obs = tide()[: T0 + pd.Timedelta(days=1)]
+    errors = fcarchive.curve_errors(archive, obs, "overwerder")
+    assert len(errors) == 22 * 6 + 1  # 2 bis 24 Uhr, beide Enden
+    table = fcarchive.summarize(errors, monthly=True)
+    assert set(table.index.get_level_values("month")) == {"2026-06"}
+    assert table["rmse"].to_numpy() == pytest.approx(4, abs=0.1)
+    assert table["n"].sum() == len(errors)  # auch Vorlaufzeit 0 zaehlt
+
+
+def test_upload_creates_repo_once(monkeypatch, tmp_path):
     hub = pytest.importorskip("huggingface_hub")
-    files, calls = {"README.md"}, []
+    repos, uploads = set(), []
 
     class Api:
-        def file_exists(self, repo_id, filename, repo_type):
-            return filename in files
+        def repo_exists(self, repo_id, repo_type):
+            return repo_id in repos
 
-        def upload_file(self, path_in_repo, **kw):
-            calls.append(path_in_repo)
-            files.add(path_in_repo)
+        def create_repo(self, repo_id, repo_type, exist_ok):
+            repos.add(repo_id)
+
+        def upload_folder(self, folder_path, **kw):
+            assert "delete_patterns" not in kw
+            uploads.append(folder_path)
 
     monkeypatch.setattr(hub, "HfApi", Api)
-    assert hfhub.upload_forecast("x.parquet", "year=2026/a.parquet")
-    assert not hfhub.upload_forecast("x.parquet", "year=2026/a.parquet")
-    assert calls == ["year=2026/a.parquet"]
+    hfhub.upload_forecast_archive(tmp_path, "x", repo_id="a/b")
+    hfhub.upload_forecast_archive(tmp_path, "x", repo_id="a/b")
+    assert repos == {"a/b"}
+    assert len(uploads) == 2
+    assert "config_name: runs" in (tmp_path / "README.md").read_text()

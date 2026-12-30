@@ -51,9 +51,9 @@ def main() -> None:
         help="--demo: Windstau in cm ~18 h nach jetzt (z. B. 220 fuer Overhaken)",
     )
     ap.add_argument(
-        "--forecast-out",
-        metavar="PARQUET",
-        help="Vorhersagen dieses Laufs zusaetzlich fuers Archiv schreiben",
+        "--archive-out",
+        metavar="DIR",
+        help="Vorhersage und Parameter dieses Laufs fuers Archiv schreiben",
     )
     args = ap.parse_args()
 
@@ -91,6 +91,7 @@ def main() -> None:
             gauge_zero = pegelonline.gauge_zero_m_nhn("over")  # i. d. R. -5.00
 
     target = model.interpolate(up, down, params)
+    applied_bias = math.nan
     if args.bias_correct and over is not None and len(over):
         bias = model.recent_bias_cm(target, over)
         if math.isnan(bias):
@@ -104,12 +105,7 @@ def main() -> None:
                 f"(Modell - Beobachtung, letzte {config.BIAS_WINDOW_H:g} h)"
             )
             target = target - bias
-    if args.forecast_out:
-        frame = fcarchive.forecast_frame(
-            {"overwerder": target, "zollenspieker": up, "st_pauli": down}, now
-        )
-        os.makedirs(os.path.dirname(args.forecast_out) or ".", exist_ok=True)
-        frame.to_parquet(args.forecast_out, index=False)
+            applied_bias = bias
     payload = webexport.build_payload(
         target=target,
         over=over,
@@ -128,6 +124,21 @@ def main() -> None:
         json.dump(payload, fh, ensure_ascii=False, indent=2)
     n = {k: len(v) for k, v in payload["series"].items()}
     print(f"Geschrieben: {out_path}  (Serienlaengen: {n})")
+
+    if args.archive_out:
+        # Nach data.json und abgesichert: das Archiv darf Alarm und Deploy nie stoppen.
+        try:
+            fcarchive.write_run(
+                args.archive_out,
+                fcarchive.forecast_frame(
+                    {"overwerder": target, "zollenspieker": up, "st_pauli": down}, now
+                ),
+                fcarchive.run_frame(
+                    now, params, applied_bias, up, down, os.environ.get("GITHUB_SHA")
+                ),
+            )
+        except Exception as e:
+            print(f"::warning::Vorhersage nicht archiviert: {e!r}")
 
 
 if __name__ == "__main__":

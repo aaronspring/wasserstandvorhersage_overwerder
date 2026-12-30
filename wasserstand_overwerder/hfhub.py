@@ -149,52 +149,76 @@ tags:
   - forecast
 pretty_name: Wasserstandsvorhersagen Overwerder (Tideelbe)
 configs:
-  - config_name: default
-    data_files: "year=*/*.parquet"
+  - config_name: forecasts
+    data_files: "forecasts/year=*/*.parquet"
+    default: true
+  - config_name: runs
+    data_files: "runs/year=*/*.parquet"
+  - config_name: observations
+    data_files: "observations/year=*/*.parquet"
 ---
 
 # Archivierte Wasserstandsvorhersagen Overwerder
 
 Nicht amtlich. Quellcode: [{GITHUB_REPO_URL}]({GITHUB_REPO_URL})
 
-Etwa alle 6 h ein Lauf mit der BSH-Kurvenvorhersage fuer `zollenspieker` und
+Mehrmals am Tag ein Lauf mit der BSH-Kurvenvorhersage fuer `zollenspieker` und
 `st_pauli` (Quelle: BSH, CC BY 4.0) und der daraus interpolierten Vorhersage
-`overwerder`.
+`overwerder`. Die Abstaende sind unregelmaessig. Zeiten in UTC, Hoehen in cm
+ueber PNP. Der Anfang der BSH-Kurven ist an die letzte Messung angeglichen.
+
+**`forecasts`**: ein Wert je Lauf, Station und 10 min
 
 | Spalte | Bedeutung |
 |--------|-----------|
-| `issued_at` | Zeitpunkt des Abrufs (UTC), nicht der BSH-Modelllauf |
-| `time` | Vorhersagezeitpunkt (UTC), alle 10 min |
+| `issued_at` | Zeitpunkt des Abrufs, Schluessel zu `runs` |
+| `time` | Vorhersagezeitpunkt |
 | `station` | `overwerder`, `zollenspieker`, `st_pauli` |
-| `w_cm_pnp` | Wasserstand in cm ueber PNP |
+| `w_cm_pnp` | Wasserstand, `overwerder` wie veroeffentlicht (mit Bias-Korrektur) |
+
+**`runs`**: eine Zeile je Lauf
+
+| Spalte | Bedeutung |
+|--------|-----------|
+| `issued_at` | Zeitpunkt des Abrufs |
+| `bsh_zollenspieker_at`, `bsh_st_pauli_at` | `forecast_timestamp` der BSH-Kurve |
+| `tau_minutes`, `a_up`, `a_down`, `offset_cm` | Parameter der Interpolation |
+| `bias_cm` | abgezogener Bias, leer = keine Korrektur |
+| `git_sha` | Stand des Codes |
+
+**`observations`**: Messung am Pegel St. Pauli (`time`, `station`, `w_cm_pnp`),
+Quelle: PEGELONLINE, ungepruefte Rohdaten. Over und Zollenspieker liegen im Dataset
+[{PEGELONLINE_HF_REPO}](https://huggingface.co/datasets/{PEGELONLINE_HF_REPO}).
 """
 
 
-def upload_forecast(
-    file: str | Path, path_in_repo: str, repo_id: str = FORECAST_HF_REPO
-) -> bool:
-    """Einen Vorhersagelauf ablegen; False, wenn ``path_in_repo`` schon existiert.
+def upload_forecast_archive(
+    folder: str | Path, message: str, repo_id: str = FORECAST_HF_REPO
+) -> None:
+    """Archiv-Ordner eines Laufs samt Dataset-Card in einem Commit hochladen.
 
-    Legt Dataset und Dataset-Card beim ersten Mal an. Auth ueber ``HF_TOKEN``.
+    Legt das Dataset beim ersten Mal an; vorhandene Dateien anderer Laeufe bleiben.
+    Auth ueber ``HF_TOKEN``.
     """
     from huggingface_hub import HfApi  # optionale Abhaengigkeit
 
     api = HfApi()
-    if api.file_exists(repo_id, path_in_repo, repo_type="dataset"):
-        return False
-    if not api.file_exists(repo_id, _DATASET_CARD, repo_type="dataset"):
+    if not api.repo_exists(repo_id, repo_type="dataset"):
         api.create_repo(repo_id, repo_type="dataset", exist_ok=True)
-        api.upload_file(
-            path_or_fileobj=forecast_card().encode(),
-            path_in_repo=_DATASET_CARD,
-            repo_id=repo_id,
-            repo_type="dataset",
-        )
-    api.upload_file(
-        path_or_fileobj=str(file),
-        path_in_repo=path_in_repo,
+    (Path(folder) / _DATASET_CARD).write_text(forecast_card(), encoding="utf-8")
+    api.upload_folder(
         repo_id=repo_id,
         repo_type="dataset",
-        commit_message=f"Vorhersage {path_in_repo}",
+        folder_path=str(folder),
+        allow_patterns=["*.parquet", _DATASET_CARD],
+        commit_message=message,
     )
-    return True
+
+
+def download_dataset(repo_id: str, patterns: list[str]) -> Path:
+    """Dateien eines Datasets lokal spiegeln (Cache, nur Neues wird geladen)."""
+    from huggingface_hub import snapshot_download  # optionale Abhaengigkeit
+
+    return Path(
+        snapshot_download(repo_id, repo_type="dataset", allow_patterns=patterns)
+    )
