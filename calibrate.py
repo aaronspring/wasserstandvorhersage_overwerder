@@ -42,6 +42,11 @@ def main() -> None:
         f"RMSE={metrics['rmse_cm']:.1f} cm  MAE={metrics['mae_cm']:.1f} cm  "
         f"r={metrics['corr']:.4f}  (n={metrics['n']})"
     )
+    print(
+        "  Guete am Hochwasser-Scheitel: "
+        f"RMSE={metrics['hw_rmse_cm']:.1f} cm  "
+        f"Bias={metrics['hw_bias_cm']:+.1f} cm  (n={metrics['hw_n']})"
+    )
 
 
 if __name__ == "__main__":

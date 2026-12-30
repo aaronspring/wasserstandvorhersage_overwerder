@@ -79,6 +79,24 @@ Auch in den Normaltiden-Daten deutet sich der Trend an: je höher das HW, desto
 größer der Vorsprung von Over (−15 → −19 min am Scheitel; r ≈ −0,34) bei
 weiterhin ~5 cm niedrigerem Over-HW gegenüber Zollenspieker.
 
+## Kalibrierung mit Gewicht auf dem Hochwasser
+
+Ein Fit über die ganze Tidekurve trifft im Mittel, liegt am Scheitel aber zu
+tief. `calibrate` gewichtet deshalb Messwerte bis 90 min um jedes
+Tidehochwasser 20-fach (`config.HW_WEIGHT`). Rückblick-Test mit gemessenen
+Pegeln, 30.11.–30.12.2026, 6 Blöcke, jeweils nicht im Fit (Fehler Modell −
+Messung, ohne BSH-Fehler):
+
+| Gewicht | ganze Kurve RMSE | Scheitel Bias / RMSE | Scheitel ≥ 800 cm Bias / RMSE |
+| --- | --- | --- | --- |
+| 1 (vorher) | 3,9 cm | −2,1 / 3,0 cm | −3,0 / 3,6 cm |
+| **20** | 4,6 cm | −0,9 / 2,3 cm | −1,3 / 2,3 cm |
+
+Scheitelwerte mit Bias-Korrektur wie im Betrieb (57 Scheitel, davon 11 ab
+800 cm; Bias-Fenster endet 3 h vor dem Scheitel). Das
+Gewicht wurde an denselben 31 Tagen gewählt, der höchste Scheitel lag bei
+878 cm. Über schwerere Sturmfluten sagt der Test nichts.
+
 ## Konsequenz für die Nutzung
 
 - Das lineare Modell (**konstantes τ, feste Gewichte, fester Offset**, kalibriert

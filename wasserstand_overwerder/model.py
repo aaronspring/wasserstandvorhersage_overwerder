@@ -18,7 +18,14 @@ from dataclasses import asdict, dataclass
 import numpy as np
 import pandas as pd
 
-from .config import BIAS_WINDOW_H, ELBE_KM, OBS_MAX_GAP_MINUTES
+from .config import (
+    BIAS_WINDOW_H,
+    ELBE_KM,
+    HW_WEIGHT,
+    HW_WINDOW_MINUTES,
+    OBS_MAX_GAP_MINUTES,
+)
+from .sturmflut import tidal_highs
 
 GRID = "1min"
 
@@ -112,24 +119,47 @@ def interpolate(up: pd.Series, down: pd.Series, params: Params) -> pd.Series:
     return est
 
 
+def _hw_weights(index: pd.DatetimeIndex, highs: pd.Series, weight: float) -> np.ndarray:
+    """Fit-Gewichte: ``weight`` nahe einem Tidehochwasser, sonst 1."""
+    pos = highs.index.get_indexer(
+        index, method="nearest", tolerance=pd.Timedelta(minutes=HW_WINDOW_MINUTES)
+    )
+    return np.where(pos >= 0, weight, 1.0)
+
+
+def _peak_errors(est: pd.Series, highs: pd.Series) -> np.ndarray:
+    """Scheitelhoehe Modell - Messung je Tidehochwasser (Zeitversatz egal)."""
+    win = pd.Timedelta(minutes=HW_WINDOW_MINUTES)
+    errors = []
+    for t, cm in highs.items():
+        near = est[t - win : t + win]
+        if len(near) >= 2 * HW_WINDOW_MINUTES:  # ohne Luecke im Fenster
+            errors.append(near.max() - cm)
+    return np.array(errors)
+
+
 def calibrate(
     up: pd.Series,
     down: pd.Series,
     target: pd.Series,
     base: Params | None = None,
     tau_grid: np.ndarray | None = None,
+    hw_weight: float = HW_WEIGHT,
 ) -> tuple[Params, dict]:
     """Fit (tau, a_up, a_down, c) per Gittersuche + linearer Regression.
 
     target: Beobachtungen am Pegel Over (cm ueber PNP). Alle drei Serien sind
     Messungen; Luecken > OBS_MAX_GAP_MINUTES gehen nicht in den Fit ein.
-    Rueckgabe: (Params, Metriken des besten Fits).
+    Werte um die Tidehochwasser zaehlen ``hw_weight``-fach (1 = ungewichtet), auch
+    bei der Wahl von tau. Rueckgabe: (Params, Metriken des besten Fits); rmse/mae/
+    bias/corr sind ungewichtet, ``hw_*`` gelten fuer die Scheitelhoehen.
     """
     base = base or Params()
     if tau_grid is None:
         tau_grid = np.arange(0.0, 181.0, 5.0)
     gap = OBS_MAX_GAP_MINUTES
     target_g = _on_grid(target, max_gap_minutes=gap)
+    highs = tidal_highs(target_g)
     best: tuple[float, Params, dict] | None = None
     for tau in tau_grid:
         p = Params(
@@ -150,10 +180,13 @@ def calibrate(
         if len(df) < 100:
             continue
         A = np.column_stack([df["up"], df["down"], np.ones(len(df))])
-        coef, *_ = np.linalg.lstsq(A, df["obs"].to_numpy(), rcond=None)
-        resid = df["obs"].to_numpy() - A @ coef
-        rmse = float(np.sqrt(np.mean(resid**2)))
-        if best is None or rmse < best[0]:
+        obs = df["obs"].to_numpy()
+        w = _hw_weights(df.index, highs, hw_weight)
+        sw = np.sqrt(w)
+        coef, *_ = np.linalg.lstsq(A * sw[:, None], obs * sw, rcond=None)
+        resid = obs - A @ coef
+        score = float(np.average(resid**2, weights=w))
+        if best is None or score < best[0]:
             fitted = Params(
                 **{
                     **asdict(p),
@@ -162,15 +195,19 @@ def calibrate(
                     "offset_cm": float(coef[2]),
                 }
             )
+            hw = _peak_errors(pd.Series(A @ coef, index=df.index), highs)
             metrics = {
-                "rmse_cm": rmse,
+                "rmse_cm": float(np.sqrt(np.mean(resid**2))),
                 "mae_cm": float(np.mean(np.abs(resid))),
                 "bias_cm": float(np.mean(resid)),
                 "corr": float(np.corrcoef(A @ coef, df["obs"])[0, 1]),
                 "n": int(len(df)),
                 "tau_minutes": float(tau),
+                "hw_n": int(hw.size),
+                "hw_rmse_cm": float(np.sqrt(np.mean(hw**2))) if hw.size else np.nan,
+                "hw_bias_cm": float(np.mean(hw)) if hw.size else np.nan,
             }
-            best = (rmse, fitted, metrics)
+            best = (score, fitted, metrics)
     if best is None:
         raise RuntimeError("Kalibrierung fehlgeschlagen: zu wenig ueberlappende Daten.")
     return best[1], best[2]

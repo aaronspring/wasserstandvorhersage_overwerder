@@ -134,6 +134,17 @@ def test_calibrate_ignores_long_gap():
     assert metrics["rmse_cm"] < 5.0, metrics
 
 
+def test_calibrate_hw_weight_improves_peaks():
+    """Ist das HW hoeher als linear erklaerbar, trifft der gewichtete Fit es besser."""
+    up, down, target, _ = build_scenario()
+    bent = target + 0.0005 * (target - 505).clip(lower=0) ** 2
+    _, plain = calibrate(up, down, bent, hw_weight=1.0)
+    _, weighted = calibrate(up, down, bent)
+    assert weighted["hw_n"] > 15
+    assert weighted["hw_rmse_cm"] < 0.7 * plain["hw_rmse_cm"], (plain, weighted)
+    assert weighted["rmse_cm"] < plain["rmse_cm"] + 3.0
+
+
 def test_recent_bias_full_tide_cycle():
     """Default-Fenster = eine M2-Periode: phasenabhaengiger Fehler mittelt sich weg."""
     up, down, target, _ = build_scenario()

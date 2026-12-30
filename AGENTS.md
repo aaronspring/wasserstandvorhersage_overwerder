@@ -150,6 +150,9 @@ cd web && npm run dev                    # Frontend lokal (data.json vorher erze
   `interpolate` (BSH-Vorhersage) fuellt weiter durchgehend.
 - **Bias-Korrektur:** Fenster `config.BIAS_WINDOW_H` = 12,42 h (eine M2-Periode);
   6 h mittelt nur Flut oder Ebbe und war im Rueckblick-Test schlechter als nichts.
+- **Hochwasser-Gewicht:** `calibrate` zaehlt Werte um jedes Thw `config.HW_WEIGHT`-
+  fach (auch bei der Wahl von tau). Der RMSE der ganzen Kurve steigt dadurch leicht;
+  massgeblich fuer die Alarme ist `hw_rmse_cm`. Test: `docs/CAVEAT.md`.
 - **Kalibrier-Identifizierbarkeit:** Bei rein sinusförmigen Testdaten ist die
   Laufzeit `tau` nicht identifizierbar; synthetische Tiden brauchen Obertiden
   (siehe `synthetic_tide` in den Tests).

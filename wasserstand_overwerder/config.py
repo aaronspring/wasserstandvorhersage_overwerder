@@ -15,6 +15,11 @@ OBS_MAX_GAP_MINUTES = 30.0
 # Fenster der Bias-Korrektur: eine volle M2-Tideperiode (12,42 h). Ein halber
 # Zyklus (6 h) mittelt nur Flut oder nur Ebbe und verschlechtert die Vorhersage.
 BIAS_WINDOW_H = 12.42
+# Kalibrierung: Messwerte bis HW_WINDOW_MINUTES um jedes Tidehochwasser zaehlen
+# HW_WEIGHT-fach. Ungewichtet liegt der Fit am Scheitel 2-3 cm zu tief, und an
+# den Scheiteln haengen die Alarme (docs/CAVEAT.md).
+HW_WINDOW_MINUTES = 90.0
+HW_WEIGHT = 20.0
 
 # PEGELONLINE-Stationsnamen (REST-API v2, Zeitreihe "W" in cm ueber PNP)
 PEGELONLINE_BASE = "https://www.pegelonline.wsv.de/webservices/rest-api/v2"
