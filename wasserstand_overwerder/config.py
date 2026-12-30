@@ -15,6 +15,16 @@ OBS_MAX_GAP_MINUTES = 30.0
 # Fenster der Bias-Korrektur: eine volle M2-Tideperiode (12,42 h). Ein halber
 # Zyklus (6 h) mittelt nur Flut oder nur Ebbe und verschlechtert die Vorhersage.
 BIAS_WINDOW_H = 12.42
+# Tide-Bias: Fehler der letzten BIAS_TIDES Hoch- und Niedrigwasser getrennt
+# gemittelt (model.tide_bias). Ein Mittel ueber die ganze Tide traegt den
+# Niedrigwasser-Fehler in den Scheitel. BIAS_WINDOW_H ist nur noch der Rueckfall.
+BIAS_TIDES = 2
+# Die Korrektur gilt voll am Hoch-/Niedrigwasser und klingt ueber diesen Anteil
+# des Tidenhubs auf 0 ab: Der Modellfehler sitzt dicht an den Scheiteln, dazwischen
+# ist er klein (docs/CAVEAT.md).
+BIAS_FADE = 0.3
+# Modell- und Messscheitel werden in diesem Abstand um das Extrem verglichen.
+EXTREME_WINDOW_MINUTES = 90
 
 # PEGELONLINE-Stationsnamen (REST-API v2, Zeitreihe "W" in cm ueber PNP)
 PEGELONLINE_BASE = "https://www.pegelonline.wsv.de/webservices/rest-api/v2"

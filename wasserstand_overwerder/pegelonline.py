@@ -68,3 +68,14 @@ def observations(key: str, start: str = "P10D") -> pd.Series:
     values = [d["value"] for d in data]
     s = pd.Series(values, index=ts, name=key).sort_index()
     return s[~s.index.duplicated(keep="last")]
+
+
+def available_observations(keys: list[str], start: str) -> dict[str, pd.Series]:
+    """Messungen je Pegel; nicht erreichbare Pegel fehlen (mit Hinweis)."""
+    out = {}
+    for key in keys:
+        try:
+            out[key] = observations(key, start=start)
+        except Exception as e:  # Messungen sind optional
+            print(f"Hinweis: Messung {key} nicht verfuegbar ({e})")
+    return out

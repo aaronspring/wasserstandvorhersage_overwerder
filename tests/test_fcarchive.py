@@ -31,9 +31,11 @@ def test_forecast_frame_only_future_every_10_min():
 def test_run_roundtrip_keeps_schema_when_fields_are_empty(tmp_path):
     up = tide()
     up.attrs["bsh_run_at"] = "2026-06-01T04:19:22+00:00"
-    known = fcarchive.run_frame(T0, Params(offset_cm=2), 1.5, up, up, "abc")
+    target = tide()
+    target.attrs.update(bias_hw_cm=-3.5, bias_lw_cm=7.0)
+    known = fcarchive.run_frame(T0, Params(offset_cm=2), target, up, up, "abc")
     empty = fcarchive.run_frame(
-        T0 + pd.Timedelta(days=214), Params(), float("nan"), tide(), tide()
+        T0 + pd.Timedelta(days=214), Params(), tide(), tide(), tide()
     )
     for run in (known, empty):
         fc = fcarchive.forecast_frame({"overwerder": tide()}, run["issued_at"][0])
@@ -44,7 +46,8 @@ def test_run_roundtrip_keeps_schema_when_fields_are_empty(tmp_path):
         "runs/year=2027/2027-01-01T000000Z.parquet",
     }
     back = pd.read_parquet(tmp_path / "runs").sort_values("issued_at")
-    assert back["bias_cm"].isna().tolist() == [False, True]
+    assert back["bias_hw_cm"].iloc[0] == -3.5 and back["bias_lw_cm"].iloc[0] == 7
+    assert back[["bias_hw_cm", "bias_lw_cm"]].iloc[1].isna().all()
     assert back["bsh_st_pauli_at"].iloc[0] == pd.Timestamp("2026-06-01T04:19:22Z")
     assert back["a_up"].iloc[0] + back["a_down"].iloc[0] == pytest.approx(1)
 

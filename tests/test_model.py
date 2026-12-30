@@ -8,6 +8,7 @@ import sys
 
 import numpy as np
 import pandas as pd
+import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
@@ -15,9 +16,11 @@ from wasserstand_overwerder.model import (
     Params,
     _on_grid,
     calibrate,
+    correct_bias,
     interpolate,
     load_params,
     recent_bias_cm,
+    tide_bias,
 )
 
 M2_MIN = 12.42 * 60.0  # M2-Periode in Minuten
@@ -186,6 +189,61 @@ def test_load_params_auto_detects_params_json():
             assert load_params("other.json").tau_minutes == 50.0  # expliziter Pfad
         finally:
             os.chdir(cwd)
+
+
+def biased_scenario(hw_cm=-6.0, lw_cm=9.0):
+    """Modell liegt am Hochwasser um hw_cm, am Niedrigwasser um lw_cm daneben."""
+    up, down, target, _ = build_scenario()
+    params, _ = calibrate(up, down, target)
+    est = interpolate(up, down, params)
+    obs = est - np.where(est > est.median(), hw_cm, lw_cm)
+    return up, down, obs, params, est
+
+
+def test_tide_bias_separates_high_and_low():
+    up, down, obs, params, est = biased_scenario()
+    bias = tide_bias(up, down, obs, params)
+    assert bias.hw_cm == pytest.approx(-6, abs=0.5)
+    assert bias.lw_cm == pytest.approx(9, abs=0.5)
+    fixed = bias.apply(est)
+    last = slice(obs.index[-1] - pd.Timedelta(hours=25), None)
+    # nicht exakt: schwaechere Tiden liegen schon etwas im Ausklingbereich
+    assert fixed[last].max() == pytest.approx(obs[last].max(), abs=1)
+    assert fixed[last].min() == pytest.approx(obs[last].min(), abs=1)
+    mid = (bias.hw_level + bias.lw_level) / 2
+    at_mid = est[(est - mid).abs() < 5]
+    assert bias.apply(at_mid).equals(at_mid)  # halbe Tide bleibt unveraendert
+    surge = pd.Series([bias.hw_level + 300], index=est.index[:1])
+    assert (bias.apply(surge) - surge).iloc[0] == pytest.approx(-bias.hw_cm)
+
+
+def test_tide_bias_ignores_peak_next_to_gap():
+    """Faellt Over am Scheitel aus, zaehlt der naechstaeltere vollstaendige."""
+    up, down, obs, params, _ = biased_scenario()
+    before = tide_bias(up, down, obs, params)
+    day = obs[obs.index[-1] - pd.Timedelta(hours=20) :]
+    peak = day.idxmax()
+    gap = abs(obs.index - peak) < pd.Timedelta(minutes=60)
+    after = tide_bias(up, down, obs[~gap], params)
+    assert after.hw_cm == pytest.approx(before.hw_cm, abs=1)
+
+
+def test_correct_bias_fallbacks():
+    up, down, obs, params, est = biased_scenario()
+    full = {"over": obs, "zollenspieker": up, "st_pauli": down}
+    out, info = correct_bias(est, params, full)
+    assert "Hochwasser" in info
+    assert out.attrs["bias_hw_cm"] != out.attrs["bias_lw_cm"]
+    # ohne St. Pauli: Mittel einer Tideperiode wie frueher
+    part, info = correct_bias(est, params, {"over": obs, "zollenspieker": up})
+    assert "Rueckfall" in info
+    assert part.attrs["bias_hw_cm"] == part.attrs["bias_lw_cm"]
+    pd.testing.assert_series_equal(part, est - recent_bias_cm(est, obs))
+    # zu kurze oder keine Messung: unveraendert
+    short = {k: s[s.index[-1] - pd.Timedelta(hours=4) :] for k, s in full.items()}
+    for few in (short, {}):
+        same, info = correct_bias(est, params, few)
+        assert same.equals(est) and "uebersprungen" in info
 
 
 if __name__ == "__main__":

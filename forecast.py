@@ -11,12 +11,11 @@ Optional wird der aktuelle Modellfehler am Messpegel Over abgezogen.
 
 import argparse
 import contextlib
-import math
 import os
 
 import pandas as pd
 
-from wasserstand_overwerder import config, model, pegelonline
+from wasserstand_overwerder import model, pegelonline
 from wasserstand_overwerder.bsh import BSHClient
 from wasserstand_overwerder.plot import plot_forecast
 
@@ -32,7 +31,7 @@ def main() -> None:
     ap.add_argument(
         "--bias-correct",
         action="store_true",
-        help="mittleres Residuum einer Tideperiode (12,42 h) am Pegel Over abziehen",
+        help="Fehler der letzten Hoch- und Niedrigwasser am Pegel Over abziehen",
     )
     ap.add_argument(
         "--explore",
@@ -57,25 +56,13 @@ def main() -> None:
 
     target = model.interpolate(up, down, params)
 
-    obs_over = None
-    try:
-        obs_over = pegelonline.observations("over", start="P2D")
-    except Exception as e:  # Beobachtung ist optional
-        print(f"Hinweis: Pegel Over nicht verfuegbar ({e})")
-
-    if args.bias_correct and obs_over is not None:
-        bias = model.recent_bias_cm(target, obs_over)
-        if math.isnan(bias):
-            print(
-                "Bias-Korrektur uebersprungen: Modell und Messung ueberlappen "
-                f"nicht ueber eine volle Tideperiode ({config.BIAS_WINDOW_H:g} h)"
-            )
-        else:
-            print(
-                f"Bias-Korrektur: {bias:+.1f} cm "
-                f"(Modell - Beobachtung, letzte {config.BIAS_WINDOW_H:g} h)"
-            )
-            target = target - bias
+    obs = pegelonline.available_observations(
+        ["over", "zollenspieker", "st_pauli"], start="P3D"
+    )
+    obs_over = obs.get("over")
+    if args.bias_correct:
+        target, info = model.correct_bias(target, params, obs)
+        print(info)
 
     gauge_zero = None
     with contextlib.suppress(Exception):
