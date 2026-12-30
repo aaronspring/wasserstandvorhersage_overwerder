@@ -2,7 +2,7 @@
 """Prueft archivierte Vorhersagen gegen die Pegel: Scheitelfehler je Vorlaufzeit.
 
 Messungen kommen aus PEGELONLINE (hoechstens die letzten 31 Tage). Overwerder
-wird am Pegel Over geprueft, die beiden BSH-Kurven an ihrem eigenen Pegel; so
+wird am Pegel Over geprueft, die BSH-Kurven an ihrem eigenen Pegel; so
 trennt sich der BSH-Fehler vom Fehler der Interpolation.
 
     uv run --extra hf python verify_forecast.py
@@ -20,6 +20,7 @@ GAUGES = {
     "overwerder": "over",
     "zollenspieker": "zollenspieker",
     "st_pauli": "st_pauli",
+    "dove_elbe": "dove_elbe",
 }
 
 

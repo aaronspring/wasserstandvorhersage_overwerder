@@ -22,6 +22,7 @@ PEGELONLINE_STATIONS = {
     "zollenspieker": "ZOLLENSPIEKER",
     "st_pauli": "HAMBURG ST. PAULI",
     "over": "OVER",
+    "dove_elbe": "SCHÖPFSTELLE",  # BSH-Station "Dove-Elbe, Einfahrt"
 }
 
 # PEGELONLINE-Langzeitarchiv ("Download langfristiger Wasserstaende (Rohdaten)
@@ -57,6 +58,7 @@ BSH_BASE = "https://gdi.bsh.de/ldproxy/rest/services/WaterLevelForecast"
 BSH_STATION_PATTERNS = {
     "zollenspieker": ("zollenspieker",),
     "st_pauli": ("st. pauli", "st.pauli", "st pauli", "sankt pauli"),
+    "dove_elbe": ("dove-elbe",),  # nur Archiv, geht nicht ins Modell ein (#84)
 }
 # Falls die BSH-Vorhersage nicht in cm ueber PNP kommt: hier Offset in cm
 # eintragen (wert_cm_pnp = wert_roh_cm + datum_offset_cm). Mit
@@ -64,6 +66,7 @@ BSH_STATION_PATTERNS = {
 BSH_DATUM_OFFSET_CM = {
     "zollenspieker": 0.0,
     "st_pauli": 0.0,
+    "dove_elbe": 0.0,
 }
 
 # --- Sturmflut-Bezugshoehen am Pegel HAMBURG ST. PAULI ----------------------

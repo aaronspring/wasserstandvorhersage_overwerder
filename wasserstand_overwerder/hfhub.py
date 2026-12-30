@@ -157,15 +157,15 @@ configs:
 
 Nicht amtlich. Quellcode: [{GITHUB_REPO_URL}]({GITHUB_REPO_URL})
 
-Etwa alle 6 h ein Lauf mit der BSH-Kurvenvorhersage fuer `zollenspieker` und
-`st_pauli` (Quelle: BSH, CC BY 4.0) und der daraus interpolierten Vorhersage
-`overwerder`.
+Etwa alle 6 h ein Lauf mit der BSH-Kurvenvorhersage fuer `zollenspieker`,
+`st_pauli` und `dove_elbe` (Quelle: BSH, CC BY 4.0) und der Vorhersage
+`overwerder`, interpoliert aus `zollenspieker` und `st_pauli`.
 
 | Spalte | Bedeutung |
 |--------|-----------|
 | `issued_at` | Zeitpunkt des Abrufs (UTC), nicht der BSH-Modelllauf |
 | `time` | Vorhersagezeitpunkt (UTC), alle 10 min |
-| `station` | `overwerder`, `zollenspieker`, `st_pauli` |
+| `station` | `overwerder`, `zollenspieker`, `st_pauli`, `dove_elbe` (Einfahrt) |
 | `w_cm_pnp` | Wasserstand in cm ueber PNP |
 """
 

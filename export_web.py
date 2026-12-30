@@ -105,9 +105,13 @@ def main() -> None:
             )
             target = target - bias
     if args.forecast_out:
-        frame = fcarchive.forecast_frame(
-            {"overwerder": target, "zollenspieker": up, "st_pauli": down}, now
-        )
+        curves = {"overwerder": target, "zollenspieker": up, "st_pauli": down}
+        if not args.demo:
+            try:  # nur fuers Archiv, darf den Export nicht verhindern
+                curves["dove_elbe"] = client.forecast("dove_elbe")
+            except Exception as e:
+                print(f"Hinweis: Dove-Elbe fehlt im Archiv ({e})")
+        frame = fcarchive.forecast_frame(curves, now)
         os.makedirs(os.path.dirname(args.forecast_out) or ".", exist_ok=True)
         frame.to_parquet(args.forecast_out, index=False)
     payload = webexport.build_payload(

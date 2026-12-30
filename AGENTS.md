@@ -191,7 +191,8 @@ cd web && npm run dev                    # Frontend lokal (data.json vorher erze
 - **Vorhersage-Archiv:** `config.FORECAST_HF_REPO`, eigenes Dataset (anderes Schema
   als das Pegel-Archiv). `export_web.py --forecast-out` schreibt den Lauf,
   `archive_forecast.py` laedt je 6-h-Fenster den ersten hoch. `issued_at` ist der
-  Abrufzeitpunkt, nicht der BSH-Lauf.
+  Abrufzeitpunkt, nicht der BSH-Lauf. Dove-Elbe (BSH) = PEGELONLINE Schoepfstelle
+  wird nur archiviert, das Modell nutzt sie nicht (#84).
 - **Gelaende (DGM1, `inundation.py`):** Methodik in `docs/INUNDATION.md`.
   Python erzeugt nur das statische Asset der Web-Karte; Zeitpunkte und
   Tiefen rechnet der Browser. Over-PNP ist **-5,098 m NHN** (`config.OVER_PNP_NHN_M`),
