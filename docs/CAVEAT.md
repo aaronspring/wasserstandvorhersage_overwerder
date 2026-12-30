@@ -79,6 +79,31 @@ Auch in den Normaltiden-Daten deutet sich der Trend an: je höher das HW, desto
 größer der Vorsprung von Over (−15 → −19 min am Scheitel; r ≈ −0,34) bei
 weiterhin ~5 cm niedrigerem Over-HW gegenüber Zollenspieker.
 
+## Bias-Korrektur getrennt nach Hoch- und Niedrigwasser
+
+Das Modell liegt am Hochwasser zu tief und am Niedrigwasser zu hoch. Ein Mittel
+über eine ganze Tide hebt beides gegeneinander auf und korrigiert fast nichts.
+`model.tide_bias` mittelt deshalb die Fehler der letzten zwei Hochwasser und der
+letzten zwei Niedrigwasser getrennt. Die Korrektur gilt voll am Scheitel und
+klingt über 30 % des Tidenhubs auf 0 ab (`config.BIAS_FADE`). Fehlen Messungen,
+gilt wie früher das Mittel einer Tideperiode.
+
+![Fehler je Scheitel vorher und nachher](bias_vorher_nachher.png)
+
+Rückblick-Test, RMSE in cm, bis 72 h im Voraus, Kalibrierung nur mit früheren
+Tagen, gemessene Pegel als Eingang:
+
+| Zeitraum | | Hochwasser | hohe Scheitel | Niedrigwasser | ganze Kurve |
+| --- | --- | --- | --- | --- | --- |
+| Dezember 2026 (41 Hochwasser) | vorher | 4,4 | 4,7 (≥ 800 cm) | 7,7 | 4,2 |
+| | **nachher** | **1,6** | **1,6** | **2,4** | 4,5 |
+| 10 Zeiträume 2013–2026, Cranz statt St. Pauli (3516 Hochwasser) | vorher | 4,1 | 5,6 (≥ 888 cm) | 9,3 | 6,7 |
+| | **nachher** | **2,3** | **4,7** | **5,9** | 7,1 |
+
+Grenzen: Der Fehler der BSH-Vorhersage fehlt im Test, er kommt im Betrieb dazu
+und wird hier nicht kleiner. Zwischen den Scheiteln wird die Kurve etwas
+ungenauer. Im Winter 2023/24 half die Korrektur am Hochwasser kaum (4,8 → 4,7 cm).
+
 ## Konsequenz für die Nutzung
 
 - Das lineare Modell (**konstantes τ, feste Gewichte, fester Offset**, kalibriert
