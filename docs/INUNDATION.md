@@ -261,7 +261,7 @@ nach der Wassertiefe über der Bodenhöhe ein.
   Tippen (fixieren) den Zeitpunkt.
 - **Hover auf der Karte:** Wassertiefe (oder „Wasser versickert im Boden“),
   Geländehöhe und Fließzeit an der Stelle.
-- **Kartenstile:** Satellit (Default, Luftbild 2024), Höhen (Höhenstufen mit
+- **Kartenstile:** Luftbild (Default, DOP 2024), Höhen (Höhenstufen mit
   Schummerung), Atlas (hell, 1-m-Höhenlinien). Die Wahl merkt sich der Browser.
   Fehlt das Luftbild im Asset, zeigt die Karte „Höhen“.
 - **Asset** `web/public/overhaken.json` (2-m-Raster des Ausschnitts
