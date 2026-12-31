@@ -258,7 +258,7 @@ cd web && npm run dev                    # Frontend lokal (data.json vorher erze
   `web/src/vereine.ts` (Namen) haben dieselben Schluessel in derselben
   Reihenfolge (Test prueft das); der Schluessel ist Dateiname des Assets und
   URL-Parameter (`?verein=fwv-vorwaerts`, kombinierbar mit `#flut=...`). Standard
-  ist Overhaken, ohne Parameter. Die Umrisse der anderen Vereine sind geschaetzt.
+  ist Overhaken (`?verein=overhaken` oder ohne Parameter). Die Umrisse der anderen Vereine sind geschaetzt.
   Huettennummern dort aus OSM (`osm_huettennummern.json`, ODbL): ALKIS-Kennung ->
   Nummer, einmalig zugeordnet und von Hand pflegbar; AWV 09 hat in OSM keine.
 - **3D-Ansicht:** Standard der Karte (ohne WebGL 2D), `web/src/Map3D.tsx`

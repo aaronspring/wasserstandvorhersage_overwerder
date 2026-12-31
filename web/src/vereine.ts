@@ -1,6 +1,6 @@
 // Auswaehlbare Vereine der Karte. `key` = Dateiname des Assets (<key>.json, aus
-// config.VEREINE) und URL-Parameter (?verein=<key>); der erste ist der Standard
-// und steht nicht in der URL.
+// config.VEREINE) und URL-Parameter (?verein=<key>); der erste ist der Standard,
+// auch ohne Parameter.
 import type { Home } from "./useZoom";
 
 export interface Verein {
@@ -63,7 +63,6 @@ export function vereinFromUrl(): Verein {
 
 export function vereinToUrl(v: Verein): void {
   const url = new URL(window.location.href);
-  if (v === VEREINE[0]) url.searchParams.delete("verein");
-  else url.searchParams.set("verein", v.key);
+  url.searchParams.set("verein", v.key);
   history.replaceState(null, "", url);
 }

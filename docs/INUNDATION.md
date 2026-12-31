@@ -278,7 +278,7 @@ Auswahl lädt, und einen direkten Link:
 
 | Verein | Link | Gebäude | mit Nummer |
 |---|---|---|---|
-| Freizeit-, Sport- und Gartenverein Overhaken | ohne Parameter | 37 | 37 |
+| Freizeit-, Sport- und Gartenverein Overhaken | `?verein=overhaken` oder ohne Parameter | 37 | 37 |
 | Sport- und Freizeitverein Overhaken | `?verein=sport-freizeit-overhaken` | 57 | 49 |
 | Strandvereinigung Overwärder | `?verein=strandvereinigung` | 131 | 127 |
 | FWV Vorwärts | `?verein=fwv-vorwaerts` | 120 | 114 |
