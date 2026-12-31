@@ -1029,15 +1029,10 @@ export default function OverhakenMap({
             )}
           </p>
         </div>
-        <dl className="map-stats">
-          <div>
-            <dt>Over</dt>
-            <dd>
-              {Math.round(overCm)} cm{" "}
-              <span className="muted">({(lv.now / 100).toFixed(2).replace(".", ",")} m NHN)</span>
-            </dd>
-          </div>
-        </dl>
+        <p className="map-stats" title="Pegel Over">
+          {Math.round(overCm)} cm{" "}
+          <span className="muted">({(lv.now / 100).toFixed(2).replace(".", ",")} m NHN)</span>
+        </p>
       </div>
       {threeD && (
         <div
