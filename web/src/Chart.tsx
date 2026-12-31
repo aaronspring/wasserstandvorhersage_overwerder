@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Brush,
   CartesianGrid,
+  Customized,
   Line,
   LineChart,
   ReferenceArea,
@@ -32,7 +33,6 @@ import {
   type Scenario,
 } from "./cursor";
 import { FLOOD_HALF_MS, findEvent, useEvents, type SurgeEvent } from "./events";
-import InfoMenu, { EXPLAINERS } from "./InfoMenu";
 import { moonPhase } from "./moon";
 import PlayButton from "./PlayButton";
 import type { Colors } from "./theme";
@@ -542,7 +542,6 @@ export default function Chart({
       onPointerMove={notePointer}
     >
       <div className="chart-controls">
-        <InfoMenu className="chart-info" explainer={EXPLAINERS.modell} />
         {flood && <PlayButton className="chart-play" title="Replay abspielen/anhalten" />}
         {flood ? (
           <button
@@ -576,25 +575,6 @@ export default function Chart({
           </button>
         )}
       </div>
-      {extrema.length > 0 && (
-        <div
-          className="tide-info"
-          style={{ borderColor: colors.overwerder, color: colors.overwerder }}
-        >
-          <div className="tide-info-title">Nächste Scheitel Over</div>
-          {extrema.map((e) => (
-            <div key={e.t} className="tide-info-row">
-              <span className="tide-info-kind">
-                {e.high ? "Hochwasser" : "Niedrigwasser"}
-              </span>
-              <span className="tide-info-time">
-                {fmtDateShort(e.t)} {fmtTime(e.t)}
-              </span>
-              <span className="tide-info-val">{fmtCm(e.v)}</span>
-            </div>
-          ))}
-        </div>
-      )}
       <ResponsiveContainer width="100%" height="100%">
         <LineChart
           data={rows}
@@ -801,21 +781,36 @@ export default function Chart({
           />
         )}
 
-        {visible.map((m) => (
-          <Line
-            key={m.key}
-            type="monotone"
-            dataKey={m.key}
-            name={m.label}
-            stroke={m.color(colors)}
-            strokeWidth={m.width}
-            strokeDasharray={m.dash}
-            dot={false}
-            activeDot={{ r: 3.5 }}
-            connectNulls={false}
-            isAnimationActive={false}
+        {/* Ebenen: Nachbarpegel, Info-Box, darueber immer die Kurven von Over. */}
+        {visible.filter((m) => !OWN.has(m.key)).map((m) => seriesLine(m, colors))}
+        {extrema.length > 0 && (
+          <Customized
+            component={() => (
+              <foreignObject width="100%" height="100%" pointerEvents="none">
+                <div className="tide-info-pos">
+                  <div
+                    className="tide-info"
+                    style={{ borderColor: colors.overwerder, color: colors.overwerder }}
+                  >
+                    <div className="tide-info-title">Nächste Scheitel Over</div>
+                    {extrema.map((e) => (
+                      <div key={e.t} className="tide-info-row">
+                        <span className="tide-info-kind">
+                          {e.high ? "Hochwasser" : "Niedrigwasser"}
+                        </span>
+                        <span className="tide-info-time">
+                          {fmtDateShort(e.t)} {fmtTime(e.t)}
+                        </span>
+                        <span className="tide-info-val">{fmtCm(e.v)}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </foreignObject>
+            )}
           />
-        ))}
+        )}
+        {visible.filter((m) => OWN.has(m.key)).map((m) => seriesLine(m, colors))}
 
         {selLeft != null && selRight != null && (
           <ReferenceArea
@@ -903,6 +898,25 @@ export default function Chart({
     </div>
   );
 }
+
+const OWN = new Set<SeriesKey>(["over", "overwerder"]);
+
+// Funktion statt Komponente: Recharts erkennt nur direkte <Line>-Kinder.
+const seriesLine = (m: SeriesMeta, colors: Colors) => (
+  <Line
+    key={m.key}
+    type="monotone"
+    dataKey={m.key}
+    name={m.label}
+    stroke={m.color(colors)}
+    strokeWidth={m.width}
+    strokeDasharray={m.dash}
+    dot={false}
+    activeDot={{ r: 3.5 }}
+    connectNulls={false}
+    isAnimationActive={false}
+  />
+);
 
 // Tick der Mond-Achse: Emoji fuer die Phase des jeweiligen Tages. Der Tag mit
 // "jetzt" wird hervorgehoben, die Folgetage stehen gedaempft daneben.

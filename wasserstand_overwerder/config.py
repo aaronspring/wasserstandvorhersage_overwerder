@@ -306,10 +306,10 @@ def _umriss(*xy: tuple[int, int]) -> tuple[tuple[float, float], ...]:
 
 # Auswaehlbare Vereine der Web-Karte: Schluessel = Dateiname des Assets
 # (``<key>.json``, ``<key>_dop.jpg``) und URL (?verein=<key>); Namen in
-# ``web/src/vereine.ts``. Alle Ausschnitte sind gleich gross (540 x 420 m),
-# damit das Layout beim Wechsel steht. Umrisse ausser Overhaken sind von Hand
-# nach Luftbild, OSM-Huettennummern und Vereins-Webseiten gezogen, keine
-# amtlichen Grenzen (Issue #91).
+# ``web/src/vereine.ts``. Alle Ausschnitte haben dasselbe Seitenverhaeltnis
+# (9:7, meist 540 x 420 m), damit das Layout beim Wechsel steht.
+# Umrisse ausser Overhaken sind von Hand nach Luftbild, OSM-Huettennummern und
+# Vereins-Webseiten gezogen, keine amtlichen Grenzen (Issue #91).
 VEREINE = {
     "overhaken": {
         "view": INUNDATION_VIEW,
@@ -425,6 +425,21 @@ VEREINE = {
         "labels": (
             ("Elbe", 573660.0, 5920520.0),
             ("Hauptdeich", 574010.0, 5920700.0),
+        ),
+    },
+    # Uebersicht: Gebaeude aller Vereine (daher ohne Umriss), groeberes Raster.
+    "all": {
+        "view": (573072.0, 5920451.0, 574332.0, 5921431.0),
+        "area": None,
+        "step": 4,
+        "labels": (
+            ("Elbe", 573250.0, 5920700.0),
+            ("Freizeit-, Sport- und Gartenverein", 573480.0, 5921335.0),
+            ("Sport- und Freizeitverein", 573640.0, 5921225.0),
+            ("Strandvereinigung", 573440.0, 5920985.0),
+            ("FWV Vorwärts", 573625.0, 5920860.0),
+            ("AWV 09", 573880.0, 5920640.0),
+            ("Hauptdeich", 573860.0, 5921060.0),
         ),
     },
 }

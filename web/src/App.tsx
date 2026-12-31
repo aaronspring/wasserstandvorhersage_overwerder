@@ -136,6 +136,10 @@ export default function App() {
 
       <div className="chart-map">
         <main className="chart-card">
+          <div className="card-head">
+            <h2>Pegel Over</h2>
+            <InfoMenu explainer={EXPLAINERS.modell} />
+          </div>
           {error && (
             <div className="status">
               Daten konnten nicht geladen werden ({error}).
@@ -330,16 +334,22 @@ export default function App() {
               Zollenspieker ↔ St. Pauli auf Overwerder, kalibriert am Pegel Over.
             </details>
           )}
-          {data && (
-            <p className="chart-foot">
-              Privates Hobbyprojekt, mit KI gebaut · ohne Gewähr · keine amtliche
-              Sturmflutwarnung
-            </p>
-          )}
         </main>
 
         {data && <OverhakenMap data={data} dark={mode === "dark"} />}
       </div>
+
+      <footer className="page-foot">
+        Privates Hobbyprojekt, mit KI gebaut · ohne Gewähr · keine amtliche
+        Sturmflutwarnung
+        <br />
+        <small>
+          Impressum: Aaron Spring,{" "}
+          <a href="https://aaronspring.github.io" target="_blank" rel="noreferrer">
+            aaronspring.github.io
+          </a>
+        </small>
+      </footer>
 
     </div>
   );

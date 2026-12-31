@@ -627,6 +627,7 @@ export default function OverhakenMap({
   };
 
   // Die alte Karte bleibt stehen, bis das Asset des neuen Vereins da ist.
+  const [attempt, setAttempt] = useState(0); // "Erneut versuchen"
   useEffect(() => {
     let stale = false;
     setFailed(null);
@@ -644,7 +645,13 @@ export default function OverhakenMap({
     return () => {
       stale = true;
     };
-  }, [verein]);
+  }, [verein, attempt]);
+  // Zurueck/Vor im Browser.
+  useEffect(() => {
+    const onPop = () => setVerein(vereinFromUrl());
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
   const chooseVerein = (key: string) => {
     const v = VEREINE.find((x) => x.key === key) ?? VEREINE[0];
     setVerein(v);
@@ -820,6 +827,7 @@ export default function OverhakenMap({
   }, [grid, level, pond]);
 
   const picker = (
+    <div className="card-head">
     <select
       className="map-verein"
       aria-label="Verein"
@@ -832,14 +840,26 @@ export default function OverhakenMap({
         </option>
       ))}
     </select>
+    <InfoMenu explainer={EXPLAINERS.ueberflutung} />
+    </div>
   );
+  const loadNote = failed ? (
+    <p className="map-note" role="alert">
+      Karte „{failed.short}“ konnte nicht geladen werden.{" "}
+      <button type="button" className="chart-btn" onClick={() => setAttempt((n) => n + 1)}>
+        Erneut versuchen
+      </button>
+    </p>
+  ) : grid?.verein !== verein ? (
+    <p className="map-note" role="status">
+      Lade Karte „{verein.short}“ …
+    </p>
+  ) : null;
   if (!grid || !level || !lv || !water) {
     return (
       <section className="map-card">
         {picker}
-        <p className="status">
-          {failed ? "Karte konnte nicht geladen werden." : "Lade Karte …"}
-        </p>
+        {loadNote}
       </section>
     );
   }
@@ -880,7 +900,7 @@ export default function OverhakenMap({
       : `0 0 ${wm} ${hm}`;
 
   const bldgText = (b: (typeof bldg)[number], d: number | null) => [
-    `${!b.parzelle ? `Gebäude ${b.nr}` : /^\d/.test(b.parzelle) ? `${grid.verein.osm ? "Hütte" : "Parzelle"} ${b.parzelle}` : b.parzelle}` +
+    `${!b.parzelle ? "Gebäude ohne Nummer" : /^\d/.test(b.parzelle) ? `${grid.verein.osm ? "Hütte" : "Parzelle"} ${b.parzelle}` : b.parzelle}` +
       (b.address ? ` (${b.address})` : ""),
     `Boden ${b.base_m.toFixed(2)} m NHN`,
     d == null ? "trocken" : `Wasser ${Math.round(d)} cm über Boden`,
@@ -947,17 +967,9 @@ export default function OverhakenMap({
   return (
     <section className="map-card">
       {picker}
-      {failed && (
-        <p className="map-note" role="alert">
-          Karte „{failed.short}“ konnte nicht geladen werden.
-        </p>
-      )}
+      {loadNote}
       <div className="map-head">
         <div>
-          <h2>
-            {grid.verein.short} zum gewählten Zeitpunkt{" "}
-            <InfoMenu className="map-info" explainer={EXPLAINERS.ueberflutung} />
-          </h2>
           <p className="map-when">
             <span className={`map-src map-src-${source}`}>{label}</span>
             {scen ? (
@@ -1212,7 +1224,17 @@ export default function OverhakenMap({
       </div>
       {grid.verein.approx && (
         <p className="map-note">
-          Vereinsgrenze ungefähr, nicht vom Verein bestätigt.
+          Auswahl der Gebäude ungefähr, nicht vom Verein bestätigt.
+          {grid.verein.osm && (
+            <>
+              {" "}
+              Hüttennummern ©{" "}
+              <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
+                OpenStreetMap-Mitwirkende
+              </a>{" "}
+              (ODbL).
+            </>
+          )}
         </p>
       )}
       <div className="map-foot">
@@ -1237,8 +1259,7 @@ export default function OverhakenMap({
           3D: Hüttenformen aus dem amtlichen Gebäudemodell{" "}
           <a href="https://suche.transparenz.hamburg.de/dataset/3d-gebaeudemodell-lod2-de-hamburg2" target="_blank" rel="noreferrer">
             LoD2-DE
-          </a>{" "}
-          (Parzelle 136 geschätzt). „3× Höhe“ überhöht nur Gelände und Wasser.
+          </a>{" "}. „3× Höhe“ überhöht nur Gelände und Wasser.
           <br />
           Annahme: Wasser
           fließt mit {String(a.flow_m_s ?? 0).replace(".", ",")} m/s vom Strom über schon
@@ -1281,15 +1302,6 @@ export default function OverhakenMap({
               <a href="https://www.govdata.de/dl-de/zero-2-0" target="_blank" rel="noreferrer">
                 dl-de/zero-2.0
               </a>
-            </>
-          )}
-          {grid.verein.osm && (
-            <>
-              ; Hüttennummern ©{" "}
-              <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
-                OpenStreetMap-Mitwirkende
-              </a>
-              , ODbL
             </>
           )}
           .

@@ -217,10 +217,13 @@ export default function Map3D(p: Props) {
     scene.background = new THREE.Color(dark ? 0x1b242c : 0xcfe0ea);
     scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8470, dark ? 1.3 : 2.1));
     const sun = new THREE.DirectionalLight(0xfff1dc, dark ? 1.2 : 2.2);
-    sun.position.set(-160, 190, 120);
+    const far = H / 420; // Schattenbereich waechst mit dem Ausschnitt
+    sun.position.set(-160 * far, 190 * far, 120 * far);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
-    Object.assign(sun.shadow.camera, { left: -260, right: 260, top: 260, bottom: -260, far: 600 });
+    Object.assign(sun.shadow.camera, {
+      left: -260 * far, right: 260 * far, top: 260 * far, bottom: -260 * far, far: 600 * far,
+    });
     sun.shadow.bias = -0.0006;
     scene.add(sun);
 

@@ -279,12 +279,14 @@ Auswahl lädt, und einen direkten Link:
 | Verein | Link | Gebäude | mit Nummer |
 |---|---|---|---|
 | Freizeit-, Sport- und Gartenverein Overhaken | `?verein=overhaken` oder ohne Parameter | 37 | 37 |
-| Sport- und Freizeitverein Overhaken | `?verein=sport-freizeit-overhaken` | 57 | 49 |
+| Sport- und Freizeitverein Overhaken | `?verein=sport-freizeit-overhaken` | 57 | 45 |
 | Strandvereinigung Overwärder | `?verein=strandvereinigung` | 131 | 127 |
 | FWV Vorwärts | `?verein=fwv-vorwaerts` | 120 | 114 |
 | AWV 09 | `?verein=awv-09` | 150 | 0 |
+| Alle Vereine | `?verein=all` | 495 | 323 |
 
-Der Link lässt sich mit einer Flut kombinieren:
+„Alle Vereine“ rechnet auf einem 4-m-Raster statt 2 m, damit das Asset klein
+bleibt; Überlaufhöhen stammen auch dort aus dem 1-m-Modell. Der Link lässt sich mit einer Flut kombinieren:
 `?verein=awv-09#flut=2013-xaver`. Außer bei Overhaken sind die Umrisse
 (`config.VEREINE`) nach Luftbild, OSM-Hüttennummern und Vereins-Webseiten
 geschätzt, und alle LoD2-Gebäude darin sind gezeigt, auch Schuppen und

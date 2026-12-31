@@ -102,16 +102,35 @@ body {
   color: var(--ink);
 }
 
-/* Am Titel und an der Kartenueberschrift: auf die Textmitte setzen. */
-.title-info,
-.map-info {
+/* Am Titel: auf die Textmitte setzen. */
+.title-info {
   vertical-align: -2px;
 }
 
-/* In der Vorhersage-Karte in der Button-Leiste (.chart-controls), deren Platz
-   ueber der Mondleiste ohnehin freigehalten ist. */
-.chart-info {
-  align-self: center;
+/* Kopfzeile beider Karten: Titel bzw. Vereinsauswahl, Info-Symbol in der Ecke. */
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.card-head h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.page-foot {
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+.page-foot a,
+.map-note a {
+  color: inherit;
 }
 
 .head h1 {
@@ -216,11 +235,16 @@ body {
 
 /* Info-Box: naechste Tide-Scheitel (2x Hochwasser / 2x Niedrigwasser) unten rechts im Chart,
    oberhalb von X-Achse und Uebersichtsleiste. */
+.tide-info-pos {
+  box-sizing: border-box;
+  height: 100%;
+  padding: 0 12px 84px 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+}
+
 .tide-info {
-  position: absolute;
-  bottom: 84px;
-  right: 12px;
-  z-index: 2;
   padding: 3px 5px;
   background: color-mix(in srgb, var(--surface) 88%, transparent);
   border: 1px solid;
@@ -367,7 +391,8 @@ body {
 }
 
 .map-verein {
-  max-width: 100%;
+  flex: 1;
+  min-width: 0;
   padding: 6px 8px;
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -392,14 +417,8 @@ body {
   gap: 8px 20px;
 }
 
-.map-head h2 {
-  margin: 0;
-  font-size: 1rem;
-  font-weight: 650;
-}
-
 .map-when {
-  margin: 4px 0 0;
+  margin: 0;
   color: var(--secondary);
   font-size: 0.9rem;
   font-variant-numeric: tabular-nums;

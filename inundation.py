@@ -65,42 +65,55 @@ def main() -> None:
         ignore_index=True,
     )
     osm = buildings.osm_numbers()
+    done: list[pd.DataFrame] = []  # je Verein, fuer die Uebersicht "all"
 
     for key, verein in config.VEREINE.items():
         print(f"{key} ...")
-        bldg = buildings.add_spill(
-            buildings.select(all_bldg, verein["area"]), terrain, spill
-        )
-        bldg = buildings.number_buildings(
-            bldg[bldg["spill_m"] < config.VORLAND_MAX_SPILL_M]
-        )
+        if verein["area"] is None:
+            bldg = pd.concat(done, ignore_index=True).drop(columns="nr")
+            bldg = buildings.number_buildings(bldg)
+        else:
+            bldg = buildings.add_spill(
+                buildings.select(all_bldg, verein["area"]), terrain, spill
+            )
+            bldg = buildings.number_buildings(
+                bldg[bldg["spill_m"] < config.VORLAND_MAX_SPILL_M]
+            )
         if key == "overhaken":
             bldg = buildings.label_parzellen(bldg, config.OVERHAKEN_PARZELLEN)
             missing = set(config.OVERHAKEN_PARZELLEN) - set(bldg["alkis_id"])
             if missing:
                 print(f"  Hinweis: Parzellen-Gebaeude fehlen in LoD2: {missing}")
-        else:
+        elif verein["area"]:
             bldg["parzelle"] = bldg["alkis_id"].map(osm).fillna("")
         print(f"  {len(bldg)} Gebaeude, {(bldg['parzelle'] != '').sum()} mit Nummer")
 
-        xs, ys = zip(*verein["area"], strict=True)
+        done.append(bldg)
+        area_bbox = None
+        if verein["area"]:
+            xs, ys = zip(*verein["area"], strict=True)
+            area_bbox = (min(xs), min(ys), max(xs), max(ys))
+        step = verein.get("step", 2)
         asset = inundation_web.build_asset(
             terrain,
             river,
             spill,
             verein["view"],
+            step=step,
             gauge_zero_m_nhn=config.OVER_PNP_NHN_M,
             drain_m_per_h=config.INUNDATION_DRAIN_M_PER_H,
             flow_m_s=config.INUNDATION_FLOW_M_S,
             soil=inundation_web.soil_params(),
-            area_bbox=(min(xs), min(ys), max(xs), max(ys)),
+            area_bbox=area_bbox,
             bldg=bldg,
             labels=verein["labels"],
         )
         if not args.no_photo:
             photo = out / f"{key}_dop.jpg"
             try:
-                inundation_web.fetch_dop(photo, verein["view"], config.DOP_YEAR)
+                inundation_web.fetch_dop(
+                    photo, verein["view"], config.DOP_YEAR, m_per_px=step / 4
+                )
                 asset["photo"] = {
                     "file": photo.name,
                     "credit": f"Luftbild DOP {config.DOP_YEAR} (c) LGV, dl-de/by-2.0",

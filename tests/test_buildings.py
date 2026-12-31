@@ -84,11 +84,17 @@ def test_vereine_assets_und_web_liste_passen_zusammen():
     seen: set[str] = set()
     for key, v in config.VEREINE.items():
         xmin, ymin, xmax, ymax = v["view"]
-        assert (xmax - xmin, ymax - ymin) == (540.0, 420.0)
+        w, h = xmax - xmin, ymax - ymin
+        assert w / h == 540 / 420  # Layout steht beim Wechsel
         asset = json.loads((web / f"public/{key}.json").read_text())
         assert asset["extent"] == list(v["view"])
         assert (web / "public" / asset["photo"]["file"]).exists()
+        xy = [[round(x - xmin, 1), round(y - ymin, 1)] for _, x, y in v["labels"]]
+        assert [lab[1:] for lab in asset["labels"]] == xy  # Asset aktuell
         ids = {b["alkis_id"] for b in asset["buildings"]}
+        if key == "all":
+            assert ids == seen  # Uebersicht = Summe der Vereine
+            continue
         assert ids and not ids & seen  # kein Gebaeude bei zwei Vereinen
         seen |= ids
         nummern = [b["parzelle"] for b in asset["buildings"] if b["parzelle"]]
