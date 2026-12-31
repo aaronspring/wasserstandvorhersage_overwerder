@@ -834,7 +834,8 @@ export default function Chart({
             strokeWidth={1}
             ifOverflow="hidden"
             label={{
-              value: fmtTime(pinned),
+              // Im Replay steht die Zeit schon an der Animationslinie.
+              value: flood ? "" : fmtTime(pinned),
               position: "insideTop",
               fill: colors.secondary,
               fontSize: 10,
