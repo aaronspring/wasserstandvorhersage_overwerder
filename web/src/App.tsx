@@ -307,7 +307,7 @@ export default function App() {
               unten verschieben/aufziehen oder „Ganzer Zeitraum" zeigt die volle
               Vorhersage · Standardansicht: 12 h zurück und 36 h voraus
               <br />
-              PNP = NHN − 5,00 m · Werte in cm über Pegelnullpunkt · gesetzliche Zeit
+              PNP Over = NHN − 5,10 m · Werte in cm über Pegelnullpunkt · gesetzliche Zeit
               (Europe/Berlin)
               <br />
               Quellen:{" "}
