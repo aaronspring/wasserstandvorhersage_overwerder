@@ -630,3 +630,23 @@ body {
   opacity: 0.45;
   cursor: not-allowed;
 }
+
+/* 3D-Ansicht der Karte (Map3D.tsx) */
+.map-frame[hidden] {
+  display: none;
+}
+
+.map-frame-3d {
+  /* ganze Karte (9:7), durch die Kippung in der Hoehe gestaucht */
+  aspect-ratio: 1.62;
+  cursor: grab;
+}
+
+.map-3d {
+  position: absolute;
+  inset: 0;
+}
+
+.map-3d canvas {
+  display: block;
+}

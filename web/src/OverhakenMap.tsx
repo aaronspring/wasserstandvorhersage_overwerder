@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import PlayButton from "./PlayButton";
 import {
@@ -14,6 +14,7 @@ import { FLOOD_HALF_MS, findEvent, useEvents, type Events, type SurgeEvent } fro
 import { MAX_ZOOM, useZoom } from "./useZoom";
 import { fmtDateShort, fmtTime, fmtWeekday } from "./format";
 import type { Payload, Point } from "./types";
+import type { CellWater } from "./Map3D";
 import InfoMenu, { EXPLAINERS } from "./InfoMenu";
 
 // Karte der Kolonie Overhaken zum per Klick fixierten Zeitpunkt (sonst
@@ -26,6 +27,9 @@ import InfoMenu, { EXPLAINERS } from "./InfoMenu";
 // erst, wenn der Anstieg die Versickerung uebersteigt (Bodenspeicher, `pondFn`).
 // Gelaende-Asset aus `inundation.py` (web/public/overhaken.json),
 // Methodik in docs/INUNDATION.md.
+
+// three.js erst laden, wenn jemand die 3D-Ansicht einschaltet.
+const Map3D = lazy(() => import("./Map3D"));
 
 const ASSET_URL = `${import.meta.env.BASE_URL}overhaken.json`;
 // Animation: Scheitel -12 h ... +12 h in 10-min-Schritten, 144 Bilder in ~15 s,
@@ -47,6 +51,9 @@ interface Building {
   base_m: number;
   spill_m: number | null;
   ring: [number, number][];
+  /** LoD2-Flaechen [Ost, Nord, m NHN]; fehlen in aelteren Assets. */
+  walls?: [number, number, number][][];
+  roof?: [number, number, number][][];
 }
 
 interface Asset {
@@ -570,6 +577,7 @@ export default function OverhakenMap({
 }) {
   const [grid, setGrid] = useState<Grid | null>(null);
   const [missing, setMissing] = useState(false);
+  const [threeD, setThreeD] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
   const frame = useRef<HTMLDivElement>(null);
   const cursor = useCursor();
@@ -693,6 +701,22 @@ export default function OverhakenMap({
     () => (level && lv && pond ? waterFn(level, lv.at, drainCmH, pond) : null),
     // lv ist aus level/when abgeleitet; at (ms) reicht als Abhaengigkeit.
     [level, lv?.at, drainCmH, pond],
+  );
+
+  // Wasser je Zelle fuer die 3D-Ansicht, gleiche Rechnung wie `paint`.
+  const cellWater = useCallback<CellWater>(
+    (i) => {
+      if (!grid || !water) return null;
+      const wa = water(grid.lag ? grid.lag[i] : 0);
+      const z = grid.z[i];
+      const sp = grid.spill[i];
+      const { nodata } = grid.a;
+      let depth: number | null = null;
+      if (grid.cls[i] === RIVER) depth = bedDepth(grid, i, wa);
+      else if (grid.cls[i] === LAND && sp !== nodata && wa.wet(sp, z)) depth = wa.surface(sp) - z;
+      return depth != null && depth >= 1 ? { surface: z + depth, depth } : null;
+    },
+    [grid, water],
   );
 
   const zoom = useZoom(frame, !!(grid && level && lv && water));
@@ -849,6 +873,15 @@ export default function OverhakenMap({
               {m.label}
             </button>
           ))}
+          <button
+            type="button"
+            className={`chart-btn${threeD ? " on" : ""}`}
+            aria-pressed={threeD}
+            title="Gelände, Wasser und Gebäude räumlich"
+            onClick={() => setThreeD((x) => !x)}
+          >
+            3D
+          </button>
         </div>
         <dl className="map-stats">
           <div>
@@ -860,8 +893,43 @@ export default function OverhakenMap({
           </div>
         </dl>
       </div>
+      {threeD && (
+        <div className="map-frame map-frame-3d">
+          <Suspense fallback={<p className="status">Lade 3D-Ansicht …</p>}>
+            <Map3D
+              width={a.width}
+              height={a.height}
+              cell={a.cell_m}
+              z={grid.z}
+              nodata={a.nodata}
+              buildings={a.buildings}
+              labels={a.labels}
+              photoUrl={
+                style === "luftbild" && a.photo
+                  ? `${import.meta.env.BASE_URL}${a.photo.file}`
+                  : null
+              }
+              cellWater={cellWater}
+              levelCm={lv.now}
+              color={depthRgb}
+              dark={dark}
+            />
+          </Suspense>
+          {a.buildings.some((b) => !b.roof?.length) && (
+            <span className="map-badge">
+              Dachform und Haushöhe: Platzhalter
+              {a.buildings.some((b) => b.roof?.length) &&
+                ` (${a.buildings
+                  .filter((b) => !b.roof?.length)
+                  .map((b) => b.parzelle || b.nr)
+                  .join(", ")})`}
+            </span>
+          )}
+        </div>
+      )}
       <div
         ref={frame}
+        hidden={threeD}
         className={`map-frame${zoomed ? " zoomed" : ""}`}
         style={{ aspectRatio: `${wm} / ${hm}`, touchAction: zoomed ? "none" : "pan-y" }}
         {...zoom.handlers}

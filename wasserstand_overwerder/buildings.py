@@ -45,11 +45,18 @@ def _ring(pos: str) -> np.ndarray:
     return np.array(pos.split(), dtype=float).reshape(-1, 3)
 
 
+def surfaces(building: ET.Element, kind: str) -> list[np.ndarray]:
+    """Aussenringe (Nx3, ohne Schlusspunkt) aller ``kind``-Flaechen
+    (``RoofSurface``/``WallSurface``) eines Gebaeudes samt Gebaeudeteilen."""
+    path = f".//bldg:{kind}//gml:exterior//gml:posList"
+    return [_ring(e.text)[:-1] for e in building.iterfind(path, NS)]
+
+
 def parse_lod2(paths: list[Path]) -> pd.DataFrame:
     """Ein Datensatz je Gebaeude: ``alkis_id``, ``function``, ``street``,
     ``number``, ``base_m`` (Bodenhoehe m NHN, tiefster Punkt der
-    Grundflaeche), ``height_m``, ``footprint`` (Nx2, EPSG:25832), ``x``/``y``
-    (Schwerpunkt)."""
+    Grundflaeche), ``height_m``, ``footprint`` (Nx2, EPSG:25832), ``walls``/``roof``
+    (Flaechen fuer die 3D-Ansicht), ``x``/``y`` (Schwerpunkt)."""
     rows = []
     for p in paths:
         for b in ET.parse(p).getroot().iter(f"{{{NS['bldg']}}}Building"):
@@ -73,6 +80,8 @@ def parse_lod2(paths: list[Path]) -> pd.DataFrame:
                     "base_m": float(base),
                     "height_m": float(height),
                     "footprint": fp[:, :2],
+                    "walls": surfaces(b, "WallSurface"),
+                    "roof": surfaces(b, "RoofSurface"),
                     "x": float(fp[:, 0].mean()),
                     "y": float(fp[:, 1].mean()),
                 }
@@ -148,6 +157,8 @@ def manual_buildings(footprints: dict, terrain: Terrain) -> pd.DataFrame:
                 "base_m": float(np.nanmin(z)) if np.isfinite(z).any() else np.nan,
                 "height_m": np.nan,
                 "footprint": fp,
+                "walls": [],
+                "roof": [],
                 "x": float(fp[:-1, 0].mean()),
                 "y": float(fp[:-1, 1].mean()),
                 "kind": "sonstiges",
