@@ -629,8 +629,25 @@ export default function OverhakenMap({
     // Bei reduzierter Bewegung angehalten starten (Abspielen per Button).
     setPlaying(!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
   }, [scen]);
+  // Klick in die Kurve waehrend des Replays: Karte springt auf den Zeitpunkt der
+  // Ablese-Linie und haelt dort an.
+  const pinT =
+    scen && cursor.pinned != null && Math.abs(cursor.pinned - scen.peak) <= ANIM_HALF_MS
+      ? cursor.pinned
+      : null;
+  const running = playing && pinT == null;
   useEffect(() => {
-    if (!scen || !playing) return;
+    if (!scen || pinT == null) return;
+    // Nach dem Loesen der Linie ab hier weiterspielen.
+    setAnim({ peak: scen.peak, t: pinT });
+    setPlaying(true);
+  }, [scen, pinT]);
+  const togglePlaying = () => {
+    if (pinT != null) setCursor({ pinned: null });
+    else setPlaying((p) => !p);
+  };
+  useEffect(() => {
+    if (!scen || !running) return;
     const lo = scen.peak - ANIM_HALF_MS;
     const hi = scen.peak + ANIM_HALF_MS;
     const id = setInterval(
@@ -642,8 +659,10 @@ export default function OverhakenMap({
       ANIM_TICK_MS,
     );
     return () => clearInterval(id);
-  }, [scen, playing]);
-  const animT = scen ? (anim?.peak === scen.peak ? anim.t : scen.peak - ANIM_HALF_MS) : null;
+  }, [scen, running]);
+  const animT = scen
+    ? (pinT ?? (anim?.peak === scen.peak ? anim.t : scen.peak - ANIM_HALF_MS))
+    : null;
   // Animationszeitpunkt fuer die senkrechte Linie im Chart.
   useEffect(() => setCursor({ anim: animT }), [animT]);
   // Hash ohne passendes Ereignis (#flut=11, Tippfehler): Szenario loesen statt
@@ -800,11 +819,11 @@ export default function OverhakenMap({
                 <button
                   type="button"
                   className="chart-btn map-back"
-                  aria-pressed={!playing}
+                  aria-pressed={!running}
                   title="Auch per Klick auf die Karte"
-                  onClick={() => setPlaying((p) => !p)}
+                  onClick={togglePlaying}
                 >
-                  {playing ? "Anhalten" : "Abspielen"}
+                  {running ? "Anhalten" : "Abspielen"}
                 </button>
                 <button
                   type="button"
@@ -861,7 +880,7 @@ export default function OverhakenMap({
         onClick={(e) => {
           const d = downAt.current;
           if (!scen || !d || (e.target as Element).closest("button")) return;
-          if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5) setPlaying((p) => !p);
+          if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5) togglePlaying();
         }}
         onMouseMove={(e) => {
           const r = e.currentTarget.getBoundingClientRect();
