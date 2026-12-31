@@ -234,7 +234,7 @@ def _style(ax) -> None:
         ax.spines[sp].set_visible(False)
 
 
-def make_figures(surges, flood, highs, thr, stats, out: Path) -> list[Path]:
+def make_figures(surges, thr, stats, out: Path) -> list[Path]:
     out.mkdir(parents=True, exist_ok=True)
     paths: list[Path] = []
 
@@ -452,7 +452,7 @@ def main() -> None:
     stats = print_stats(flood, surges, highs, mthw, thr, fit, seasons)
 
     if not args.no_figures:
-        paths = make_figures(surges, flood, highs, thr, stats, Path(args.out))
+        paths = make_figures(surges, thr, stats, Path(args.out))
         print("\nFiguren:")
         for p in paths:
             print(f"  {p}")

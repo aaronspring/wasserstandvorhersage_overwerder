@@ -345,6 +345,23 @@ Gelände stammt von 2022. Ob schon ein kurzer Scheitel knapp über 805 cm die Mu
 (rund 1700 m³) ganz füllt, belegen die Bilder nicht; das Modell kennt keine
 Durchflussmengen.
 
+## Wassertiefe je Hütte als Tabelle
+
+`scripts/huetten_tiefe.py` rechnet aus `web/public/overhaken.json` (nur
+Overhaken, ohne Netz), wie hoch das Wasser bei einem Pegelstand am Pegel Over
+(cm über PNP) an jeder Hütte steht:
+
+```bash
+uv run python scripts/huetten_tiefe.py                  # Gelände-Marke + BSH-Stufen
+uv run python scripts/huetten_tiefe.py 888 930 --csv out/huetten.csv
+uv run python scripts/huetten_tiefe.py 930 --fussboden fussboden.csv
+```
+
+`--fussboden` nimmt selbst gemessene Fußbodenhöhen (CSV `parzelle,fussboden_cm`,
+Höhe über dem Boden an der Hütte) und gibt zusätzlich den Wasserstand über dem
+Fußboden aus (negativ = noch Luft). Gerechnet wird statisch am Scheitel: ohne
+Fließzeit, Versickerung und Wellen, Gelände ±15 cm.
+
 ## Asset erzeugen
 
 Nur nötig, wenn sich Ausschnitt oder Parameter in `config.py` ändern
