@@ -61,12 +61,26 @@ treffen kann, gehört nach `AGENTS.md`.
 
 - Das DGM1 füllt Wasserflächen mit Platzhaltern (Elbe 2,00 m, See 1,00 m). Ohne
   `water_fill_mask` wirkt die Elbe als 2-m-Schwelle.
-- Nach Änderung von `INUNDATION_*`, `SOIL_*`, `OVERHAKEN_*` oder `DOP_*` in `config.py`
-  das eingecheckte Karten-Asset mit `inundation.py` neu erzeugen
-  (`uv sync --extra gelaende`, Import bleibt lazy).
+- Nach Änderung von `INUNDATION_*`, `SOIL_*`, `OVERHAKEN_*`, `VEREINE` oder `DOP_*` in
+  `config.py` die eingecheckten Karten-Assets mit `inundation.py` neu erzeugen (alle
+  Vereine, rund 10 min; `uv sync --extra gelaende`, Import bleibt lazy).
 - Im ZIP fehlende Kacheln merkt sich `out/dgm1/absent.txt`; sie werden danach nicht
   erneut gesucht.
 - Gebäude über `alkis_id` ansprechen, nicht über `nr`: Die laufende Nummer verschiebt
   sich, wenn Gebäude hinzukommen.
-- Die Karte zeigt nur Gebäude aus `OVERHAKEN_PARZELLEN`. Gebäude ohne LoD2-Grundriss
-  brauchen zusätzlich einen Eintrag `manuell-*` in `OVERHAKEN_MANUELLE_GEBAEUDE`.
+- Für Overhaken zeigt die Karte nur Gebäude aus `OVERHAKEN_PARZELLEN`. Gebäude ohne
+  LoD2-Grundriss brauchen zusätzlich `manuell-*` in `OVERHAKEN_MANUELLE_GEBAEUDE`.
+
+## Vereine der Karte
+
+- Ein neuer Verein braucht denselben Schlüssel an derselben Stelle in `config.VEREINE`
+  und `web/src/vereine.ts`. Er ist auch Asset-Name und Link (`?verein=<key>`):
+  nicht umbenennen, sonst zeigen geteilte Links still Overhaken.
+- Die Marke „Wasser auf Gelände“ gilt im Chart je Verein (`gelaendeCm`). `gelaende_cm`
+  in `data.json` bleibt bei 834 cm, denn damit rechnen die Alarm-Issues.
+- Ändert sich ein Umriss (`area`), auch `gelaendeCm` und die Tabellen in
+  `docs/INUNDATION.md` neu bestimmen. Alle Umrisse außer Overhaken sind geschätzt.
+- Hüttennummern außerhalb von Overhaken: `osm_huettennummern.json`, von Hand bereinigt.
+  Nicht blind neu aus OSM ziehen; dort stehen auch Straßen-Hausnummern.
+- Der See auf dem FWV-Sportplatz ist kein Kartenfehler: Luftbild vom 07.04.2018 in
+  `docs/INUNDATION.md`.
