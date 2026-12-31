@@ -1,17 +1,20 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type MutableRefObject } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 
+import { HOME } from "./useZoom";
+
 // 3D-Ansicht der Overhaken-Karte (three.js, erst beim Einschalten geladen):
 // Gelaende (2-m-Raster) mit Luftbild, Wasserflaeche aus derselben Rechnung wie
-// die 2D-Karte und die Gebaeude. Hoehen sind nicht ueberhoeht.
+// die 2D-Karte und die Gebaeude. Gelaende und Wasser lassen sich ueberhoehen
+// (`exag`); Gebaeude behalten ihre Hoehe und stehen auf dem ueberhoehten Boden.
 // Gebaeude: LoD2-Flaechen (`walls`/`roof` im Asset, `inundation.py`). Fehlen sie,
 // steht auf dem echten Grundriss ein PLATZHALTER-Satteldach (EAVES_M, PITCH).
 
 // Lange Brennweite aus grosser Entfernung: parallele Kanten bleiben fast parallel.
 // Weitwinkel laesst nahe Huetten gross und schief wirken.
 const FOV = 12;
-// Start wie die 2D-Karte: ganzer Ausschnitt, Norden oben, Elbe links; nur gekippt.
+// Start wie die 2D-Karte (`HOME`): Norden oben, Elbe links; nur gekippt.
 const TILT = (52 * Math.PI) / 180; // Blickwinkel ueber dem Horizont (90 Grad = 2D)
 const PARZ_PX_PER_M = 3; // Parzellen-Nummern erst ab hier, sonst verdecken sie die Haeuser
 const FADE_CM = 20; // bis zu dieser Tiefe blendet das Wasser ein
@@ -32,6 +35,19 @@ export interface Building3D {
 /** Wasser auf einer Zelle: Spiegel (cm NHN) und Tiefe (cm); null = trocken. */
 export type CellWater = (i: number) => { surface: number; depth: number } | null;
 
+/** Punkt unter dem Zeiger, in Anteilen von Rahmen (fx/fy) und Karte (ax/ay). */
+export interface Pick3D {
+  fx: number;
+  fy: number;
+  ax: number;
+  ay: number;
+  alkisId?: string;
+}
+export interface Controls3D {
+  zoomBy: (f: number) => void;
+  reset: () => void;
+}
+
 interface Props {
   width: number;
   height: number;
@@ -42,6 +58,13 @@ interface Props {
   /** Beschriftungen [Text, Ost, Nord] wie in der 2D-Karte. */
   labels: [string, number, number][];
   photoUrl: string | null;
+  /** Bodenfarben (1 Pixel je Zelle); beim Luftbild nur der Elbstrand darueber. */
+  groundMap: HTMLCanvasElement | null;
+  /** Ueberhoehung von Gelaende und Wasser. */
+  exag: number;
+  controls: MutableRefObject<Controls3D | null>;
+  /** Zeiger bzw. Tippen; null = nichts getroffen oder Ansicht bewegt. */
+  onPick: (p: Pick3D | null) => void;
   cellWater: CellWater;
   /** Wasserstand der Elbe (cm NHN), fuer trockene Zellen als Obergrenze. */
   levelCm: number;
@@ -168,8 +191,11 @@ const size = (s: THREE.Sprite, m: number) => s.scale.set(s.userData.ratio * m, m
 
 export default function Map3D(p: Props) {
   const host = useRef<HTMLDivElement>(null);
-  const api = useRef<{ water: THREE.BufferGeometry; draw: () => void } | null>(null);
-  const { width: w, height: h, cell, z, nodata, buildings, labels, photoUrl, dark } = p;
+  const api = useRef<{ water: THREE.BufferGeometry; draw: () => void; stretch: (k: number) => void } | null>(null);
+  const { width: w, height: h, cell, z, nodata, buildings, labels, photoUrl, groundMap, exag, dark, controls, onPick } = p;
+  // Kamera ueberlebt den Neuaufbau der Szene (Stil- oder Farbwechsel).
+  const view = useRef<{ pos: THREE.Vector3; target: THREE.Vector3 } | null>(null);
+  const stretched = useRef(1);
 
   useEffect(() => {
     const el = host.current;
@@ -214,27 +240,35 @@ export default function Map3D(p: Props) {
 
     const water = grid();
     water.setAttribute("color", new THREE.BufferAttribute(new Float32Array(w * h * 4), 4));
-    scene.add(
-      new THREE.Mesh(
-        water,
-        new THREE.MeshPhongMaterial({
-          vertexColors: true, transparent: true, shininess: 60, specular: 0x334455,
-          depthWrite: false,
-        }),
-      ),
+    const waterMesh = new THREE.Mesh(
+      water,
+      new THREE.MeshPhongMaterial({
+        vertexColors: true, transparent: true, shininess: 60, specular: 0x334455,
+        depthWrite: false,
+      }),
     );
+    scene.add(waterMesh);
 
     const wall = new THREE.MeshLambertMaterial({ color: WALL, side: THREE.DoubleSide });
     const roof = new THREE.MeshLambertMaterial({ color: ROOF, side: THREE.DoubleSide });
     const parz: THREE.Sprite[] = [];
+    const solid: THREE.Object3D[] = [waterMesh, ground]; // Ziele fuer den Zeiger
+    // Objekte auf dem Boden: [Objekt, Hoehe bei 1x, Bodenhoehe m NHN]
+    const standing: [THREE.Object3D, number, number][] = [];
     for (const b of buildings) {
       const f = hasLod2(b) ? { walls: b.walls!, roof: b.roof! } : gable(b);
-      scene.add(mesh(f.walls, to, wall), mesh(f.roof, to, roof));
+      for (const m of [mesh(f.walls, to, wall), mesh(f.roof, to, roof)]) {
+        m.userData.alkisId = b.alkis_id;
+        scene.add(m);
+        solid.push(m);
+        standing.push([m, 0, b.base_m]);
+      }
       if (!b.parzelle) continue;
       const pts = f.roof.flat();
       const mean = (k: 0 | 1) => pts.reduce((s, q) => s + q[k], 0) / pts.length;
       const s = label(b.parzelle);
       s.position.set(...to([mean(0), mean(1), Math.max(...pts.map((q) => q[2])) + 0.8]));
+      standing.push([s, s.position.y, b.base_m]);
       parz.push(s);
       scene.add(s);
     }
@@ -242,17 +276,26 @@ export default function Map3D(p: Props) {
     const names = labels.map(([text, x, y]) => {
       const s = label(text);
       s.position.set(...to([x, y, 9]));
+      standing.push([s, 9, 5]);
       scene.add(s);
       return s;
     });
 
-    const c = to([W / 2, H / 2, 3]);
+    const c = to([W * HOME.cx, H * (1 - HOME.cy), 3]);
     const viewM = H * Math.sin(TILT) * 0.94; // knapp angeschnitten, kein leerer Rand
     const camera = new THREE.PerspectiveCamera(FOV, 1, 20, 6000);
     const dist = viewM / 2 / Math.tan((FOV * Math.PI) / 360);
-    camera.position.set(c[0], c[1] + dist * Math.sin(TILT), c[2] + dist * Math.cos(TILT));
     const ctl = new OrbitControls(camera, renderer.domElement);
-    ctl.target.set(...c);
+    const home = () => {
+      const up = c[1] * stretched.current;
+      ctl.target.set(c[0], up, c[2]);
+      const d = dist / HOME.k;
+      camera.position.set(c[0], up + d * Math.sin(TILT), c[2] + d * Math.cos(TILT));
+    };
+    if (view.current) {
+      ctl.target.copy(view.current.target);
+      camera.position.copy(view.current.pos);
+    } else home();
     ctl.maxPolarAngle = Math.PI * 0.48;
     ctl.minDistance = dist / 12;
     ctl.maxDistance = dist * 1.5;
@@ -271,11 +314,62 @@ export default function Map3D(p: Props) {
         renderer.render(scene, camera);
       });
     };
-    ctl.addEventListener("change", draw);
+    ctl.addEventListener("change", () => {
+      onPick(null);
+      draw();
+    });
+
+    const ray = new THREE.Raycaster();
+    const pick = (e: MouseEvent) => {
+      const r = el.getBoundingClientRect();
+      const fx = (e.clientX - r.left) / r.width;
+      const fy = (e.clientY - r.top) / r.height;
+      ray.setFromCamera(new THREE.Vector2(2 * fx - 1, 1 - 2 * fy), camera);
+      const hit = ray.intersectObjects(solid, false)[0];
+      if (!hit) return onPick(null);
+      onPick({
+        fx,
+        fy,
+        ax: (hit.point.x + W / 2) / W,
+        ay: (hit.point.z + H / 2) / H,
+        alkisId: hit.object.userData.alkisId,
+      });
+    };
+    // Hoechstens ein Strahl pro Bild (gut 200.000 Dreiecke).
+    let pickRaf = 0;
+    const move = (e: PointerEvent) => {
+      cancelAnimationFrame(pickRaf);
+      if (!e.buttons) pickRaf = requestAnimationFrame(() => pick(e));
+    };
+    const leave = () => {
+      cancelAnimationFrame(pickRaf);
+      onPick(null);
+    };
+    const dom = renderer.domElement;
+    let down = { x: 0, y: 0 };
+    dom.addEventListener("pointerdown", (e) => (down = { x: e.clientX, y: e.clientY }));
+    dom.addEventListener("pointermove", move);
+    dom.addEventListener("pointerleave", leave);
+    // Tippen auf dem Handy (dort gibt es kein Hovern); nicht nach dem Ziehen.
+    dom.addEventListener("click", (e) => {
+      if (Math.hypot(e.clientX - down.x, e.clientY - down.y) < 5) pick(e);
+    });
     let alive = true;
+    if (!photoUrl && groundMap) {
+      landMat.map = new THREE.CanvasTexture(groundMap);
+      landMat.map.colorSpace = THREE.SRGBColorSpace;
+      landMat.color.set(0xffffff);
+    }
     if (photoUrl)
-      new THREE.TextureLoader().load(photoUrl, (t) => {
-        if (!alive) return t.dispose();
+      new THREE.ImageLoader().load(photoUrl, (img) => {
+        if (!alive) return;
+        const cv = document.createElement("canvas");
+        cv.width = img.width;
+        cv.height = img.height;
+        const x = cv.getContext("2d")!;
+        x.drawImage(img, 0, 0);
+        if (groundMap) x.drawImage(groundMap, 0, 0, cv.width, cv.height);
+        const t = new THREE.CanvasTexture(cv);
         t.colorSpace = THREE.SRGBColorSpace;
         t.anisotropy = renderer.capabilities.getMaxAnisotropy();
         landMat.map = t;
@@ -291,13 +385,40 @@ export default function Map3D(p: Props) {
       draw();
     });
     ro.observe(el);
+    const stretch = (k: number) => {
+      ground.scale.y = waterMesh.scale.y = k;
+      for (const [o, y0, base] of standing) o.position.y = y0 + base * (k - 1);
+      const dy = c[1] * (k - stretched.current); // Blickpunkt bleibt auf Bodenhoehe
+      stretched.current = k;
+      ctl.target.y += dy;
+      camera.position.y += dy;
+      ctl.update();
+      draw();
+    };
     ctl.update();
-    api.current = { water, draw };
+    // Senkrechtes Wischen scrollt die Seite; die Ansicht ist Standard und
+    // fuellt auf dem Handy die Breite.
+    dom.style.touchAction = "pan-y";
+    api.current = { water, draw, stretch };
+    controls.current = {
+      zoomBy: (f) => {
+        const d = Math.min(Math.max(ctl.getDistance() / f, ctl.minDistance), ctl.maxDistance);
+        camera.position.sub(ctl.target).setLength(d).add(ctl.target);
+        ctl.update();
+      },
+      reset: () => {
+        home();
+        ctl.update();
+      },
+    };
 
     return () => {
       alive = false;
       api.current = null;
+      controls.current = null;
+      view.current = { pos: camera.position.clone(), target: ctl.target.clone() };
       cancelAnimationFrame(raf);
+      cancelAnimationFrame(pickRaf);
       ro.disconnect();
       ctl.dispose();
       scene.traverse((o) => {
@@ -311,7 +432,11 @@ export default function Map3D(p: Props) {
       renderer.dispose();
       renderer.domElement.remove();
     };
-  }, [w, h, cell, z, nodata, buildings, labels, photoUrl, dark]);
+  }, [w, h, cell, z, nodata, buildings, labels, photoUrl, groundMap, dark, controls, onPick]);
+
+  useEffect(() => {
+    api.current?.stretch(exag);
+  }, [exag, w, h, cell, z, nodata, buildings, labels, photoUrl, groundMap, dark]);
 
   // Wasserflaeche zum Zeitpunkt; trockene Zellen knapp unter dem Gelaende, so
   // schneidet das Gelaende die Uferlinie.
@@ -351,7 +476,7 @@ export default function Map3D(p: Props) {
     pos.needsUpdate = col.needsUpdate = true;
     a.water.computeVertexNormals();
     a.draw();
-  }, [cellWater, levelCm, color, w, h, z, nodata, buildings, labels, photoUrl, dark]);
+  }, [cellWater, levelCm, color, w, h, z, nodata, buildings, labels, photoUrl, groundMap, dark]);
 
   return <div ref={host} className="map-3d" />;
 }

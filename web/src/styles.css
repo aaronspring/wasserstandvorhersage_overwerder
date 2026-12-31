@@ -582,6 +582,7 @@ body {
 
 .map-styles {
   display: inline-flex;
+  font-variant-numeric: tabular-nums; /* "1×"/"3× Höhe" gleich breit */
   gap: 4px;
 }
 

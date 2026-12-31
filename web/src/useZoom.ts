@@ -3,10 +3,11 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from "react"
 // Zoom/Verschieben fuer die Overhaken-Karte ohne Bibliothek: Die Ebenen
 // (Luftbild, Canvas, SVG) liegen in einem Container mit
 // `translate(x, y) scale(k)` (Ursprung oben links, Pixel des Rahmens).
-// - Mausrad bzw. Trackpad-Pinch (sendet ctrlKey) zoomt um den Zeiger; ganz
-//   herausgezoomt scrollt weiteres Herausdrehen die Seite (keine Scroll-Falle).
+// - Mausrad bzw. Trackpad-Pinch (sendet ctrlKey) zoomt um den Zeiger; im
+//   Startausschnitt oder ganz herausgezoomt scrollt weiteres Herausdrehen die Seite (keine Scroll-Falle).
 // - Zwei Finger: Pinch-Zoom (Browser-Seitenzoom auf der Karte unterdrueckt);
-//   ein Finger/Maus ziehen verschiebt, sobald gezoomt, sonst scrollt die Seite.
+//   Ziehen verschiebt; ein Finger erst nach dem ersten Zoomen, vorher scrollt er
+//   die Seite.
 export interface View {
   k: number;
   x: number;
@@ -14,7 +15,8 @@ export interface View {
 }
 
 export const MAX_ZOOM = 6;
-const IDENTITY: View = { k: 1, x: 0, y: 0 };
+/** Startausschnitt (2D und 3D): Huetten mit Elbstrand; Mitte in Anteilen der Karte. */
+export const HOME = { k: 1.55, cx: 0.42, cy: 0.532 };
 
 function clamp(v: View, w: number, h: number): View {
   const k = Math.min(Math.max(v.k, 1), MAX_ZOOM);
@@ -23,6 +25,9 @@ function clamp(v: View, w: number, h: number): View {
   const y = Math.min(0, Math.max(h - h * k, v.y));
   return { k, x, y };
 }
+
+const homeView = (w: number, h: number): View =>
+  clamp({ k: HOME.k, x: w / 2 - HOME.cx * w * HOME.k, y: h / 2 - HOME.cy * h * HOME.k }, w, h);
 
 /** Zoom um den Punkt (cx, cy) in Rahmen-Pixeln um den Faktor f. */
 export function zoomAt(v: View, f: number, cx: number, cy: number, w: number, h: number): View {
@@ -33,8 +38,10 @@ export function zoomAt(v: View, f: number, cx: number, cy: number, w: number, h:
 
 /** `ready`: Rahmen ist gerendert (die Karte erscheint erst nach dem Laden). */
 export function useZoom(frame: RefObject<HTMLDivElement | null>, ready: boolean) {
-  const [view, setView] = useState<View>(IDENTITY);
+  // null = Startausschnitt (folgt der Rahmengroesse, Seite bleibt scrollbar).
+  const [moved, setView] = useState<View | null>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
+  const view = moved ?? homeView(size.w, size.h);
   // Aktive Zeiger (Maus/Finger) fuer Ziehen und Pinch.
   const pts = useRef(new Map<number, { x: number; y: number }>());
 
@@ -44,7 +51,7 @@ export function useZoom(frame: RefObject<HTMLDivElement | null>, ready: boolean)
     const ro = new ResizeObserver(() => {
       const r = el.getBoundingClientRect();
       setSize({ w: r.width, h: r.height });
-      setView((v) => clamp(v, r.width, r.height));
+      setView((v) => v && clamp(v, r.width, r.height));
     });
     ro.observe(el);
     return () => ro.disconnect();
@@ -53,6 +60,8 @@ export function useZoom(frame: RefObject<HTMLDivElement | null>, ready: boolean)
   // Aktueller Zoom fuer die nativen Listener (ohne sie neu zu registrieren).
   const viewRef = useRef(view);
   viewRef.current = view;
+  const movedRef = useRef(false);
+  movedRef.current = moved != null;
 
   // Wheel/Touch muessen nicht-passiv sein, sonst laesst sich Seiten-Scrollen
   // bzw. -Zoomen nicht unterdruecken (React registriert sie passiv).
@@ -65,11 +74,13 @@ export function useZoom(frame: RefObject<HTMLDivElement | null>, ready: boolean)
       // Trackpad-Pinch (ctrlKey) liefert kleine Deltas -> staerker gewichten.
       const f = Math.exp(-dy * (e.ctrlKey ? 0.01 : 0.002));
       const k = viewRef.current.k;
-      // An der Grenze nichts abfangen: Seite scrollt bzw. Browser zoomt.
-      if ((f < 1 && k <= 1) || (f > 1 && k >= MAX_ZOOM)) return;
+      // An der Grenze und im Startausschnitt nach aussen nichts abfangen: Seite scrollt bzw. Browser zoomt.
+      if ((f < 1 && (k <= 1 || !movedRef.current)) || (f > 1 && k >= MAX_ZOOM)) return;
       e.preventDefault();
       const r = el.getBoundingClientRect();
-      setView((v) => zoomAt(v, f, e.clientX - r.left, e.clientY - r.top, r.width, r.height));
+      setView((v) =>
+        zoomAt(v ?? homeView(r.width, r.height), f, e.clientX - r.left, e.clientY - r.top, r.width, r.height),
+      );
     };
     // Zwei Finger auf der Karte: Pinch gehoert der Karte, nicht dem Seitenzoom.
     // Pointer-Events (fuer den Pinch selbst) kommen trotzdem an.
@@ -126,7 +137,7 @@ export function useZoom(frame: RefObject<HTMLDivElement | null>, ready: boolean)
       const m0 = mid(before);
       const m1 = mid(after);
       setView((v) => {
-        const z = zoomAt(v, f, m0.x, m0.y, p.w, p.h);
+        const z = zoomAt(v ?? homeView(p.w, p.h), f, m0.x, m0.y, p.w, p.h);
         return clamp({ ...z, x: z.x + m1.x - m0.x, y: z.y + m1.y - m0.y }, p.w, p.h);
       });
       return;
@@ -134,9 +145,12 @@ export function useZoom(frame: RefObject<HTMLDivElement | null>, ready: boolean)
     all.set(e.pointerId, { x: p.x, y: p.y });
     const dx = p.x - prev.x;
     const dy = p.y - prev.y;
+    const touch = e.pointerType === "touch";
     if (Math.abs(dx) + Math.abs(dy) > 0) {
-      setView((v) => {
-        if (v.k <= 1) return v;
+      setView((u) => {
+        if (!u && touch) return u; // ein Finger scrollt im Startausschnitt die Seite
+        const v = u ?? homeView(p.w, p.h);
+        if (v.k <= 1) return u;
         return clamp({ ...v, x: v.x + dx, y: v.y + dy }, p.w, p.h);
       });
     }
@@ -147,13 +161,14 @@ export function useZoom(frame: RefObject<HTMLDivElement | null>, ready: boolean)
   }, []);
 
   const zoomBy = useCallback(
-    (f: number) => setView((v) => zoomAt(v, f, size.w / 2, size.h / 2, size.w, size.h)),
+    (f: number) => setView((v) => zoomAt(v ?? homeView(size.w, size.h), f, size.w / 2, size.h / 2, size.w, size.h)),
     [size.w, size.h],
   );
-  const reset = useCallback(() => setView(IDENTITY), []);
+  const reset = useCallback(() => setView(null), []);
 
   return {
     view,
+    moved: moved != null,
     size,
     zoomBy,
     reset,

@@ -254,10 +254,12 @@ cd web && npm run dev                    # Frontend lokal (data.json vorher erze
   `web/public/overhaken.json` (2-m-Raster, Over-PNP -5,098 m) und
   `overhaken_dop.jpg`. Nach Aenderung von `config.INUNDATION_*`, `SOIL_*`,
   `OVERHAKEN_BBOX` oder `DOP_*` mit `inundation.py` neu erzeugen.
-- **3D-Ansicht:** Knopf "3D" der Karte, `web/src/Map3D.tsx` (three.js, lazy
-  geladen), gleiche Wasserrechnung wie 2D (`cellWater`), nicht ueberhoeht. Gebaeude
-  aus den LoD2-Flaechen `walls`/`roof` im Asset (`buildings.surfaces`); fehlen sie,
-  Platzhalter-Satteldach auf dem echten Grundriss (Hinweis im Bild).
+- **3D-Ansicht:** Standard der Karte (ohne WebGL 2D), `web/src/Map3D.tsx`
+  (three.js, lazy geladen), gleiche Wasserrechnung wie 2D (`cellWater`). Start bei
+  1x; "3× Höhe" ueberhoeht nur Gelaende und Wasser, nicht die Gebaeude. Gebaeude aus
+  den LoD2-Flaechen `walls`/`roof` im Asset (`buildings.surfaces`); fehlen sie (nur
+  136), Platzhalter-Satteldach auf dem echten Grundriss. Startausschnitt fuer 2D und
+  3D: `HOME` in `web/src/useZoom.ts` (Huetten und Elbstrand im Bild).
 - Sprache: Doku/CLI-Ausgaben auf Deutsch, Bezeichner im Code auf Englisch.
 
 ## Tests vor dem Commit
