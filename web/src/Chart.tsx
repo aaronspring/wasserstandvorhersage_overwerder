@@ -34,6 +34,7 @@ import {
 import { FLOOD_HALF_MS, findEvent, useEvents, type SurgeEvent } from "./events";
 import InfoMenu, { EXPLAINERS } from "./InfoMenu";
 import { moonPhase } from "./moon";
+import PlayButton from "./PlayButton";
 import type { Colors } from "./theme";
 import { useNarrow } from "./theme";
 import type { Payload, Point, SeriesKey } from "./types";
@@ -542,6 +543,7 @@ export default function Chart({
     >
       <div className="chart-controls">
         <InfoMenu className="chart-info" explainer={EXPLAINERS.modell} />
+        {flood && <PlayButton className="chart-play" title="Replay abspielen/anhalten" />}
         {flood ? (
           <button
             type="button"
