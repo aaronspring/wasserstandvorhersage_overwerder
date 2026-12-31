@@ -5,7 +5,7 @@ import pytest
 
 pytest.importorskip("skimage")
 
-from wasserstand_overwerder.inundation import (  # noqa: E402
+from wasserstand_overwerder.inundation import (
     channel_mask,
     fill_riverbed,
     spill_elevation,

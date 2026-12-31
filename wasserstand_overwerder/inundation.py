@@ -85,7 +85,6 @@ class Terrain:
 
     z: np.ndarray
     transform: object
-    crs: str = "EPSG:25832"
 
     @property
     def extent(self) -> tuple[float, float, float, float]:
