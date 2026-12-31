@@ -20,8 +20,8 @@ Assets aus `public/`. Prüfen mit `npm run build`.
   `.map-vector` (Gebäude, Nummern) per viewBox, sonst wird sie pixelig.
 - **3D ist Standard** (`src/Map3D.tsx`, three.js, lazy geladen), 2D der Rückfall ohne
   WebGL. Beide nutzen dieselbe Wasserrechnung (`cellWater`) und denselben
-  Startausschnitt (`HOME` in `src/useZoom.ts`). „3× Höhe“ überhöht Gelände und Wasser,
-  bewusst nicht die Gebäude.
+  Startausschnitt (`HOME` in `src/useZoom.ts`). „3× Höhe“ überhöht Gelände, Wasser und
+  Gebäude gleich, sonst steht das Wasser an den Hütten zu hoch.
 - **Wassertiefe** rechnet der Browser (`pondFn` in `src/OverhakenMap.tsx`), nicht
   Python. Methodik und Bedienung: `docs/INUNDATION.md` im Wurzelverzeichnis.
 - **Mondphasen-Leiste:** Die Höhe der Achse `xAxisId="moon"` hält Platz für die

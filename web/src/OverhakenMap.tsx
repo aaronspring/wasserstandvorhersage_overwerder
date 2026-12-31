@@ -53,7 +53,7 @@ const hasWebGL = () => {
   gl?.getExtension("WEBGL_lose_context")?.loseContext(); // Kontexte sind knapp
   return !!gl;
 };
-const EXAG = 3; // Ueberhoehung von Gelaende und Wasser in 3D
+const EXAG = 3; // Ueberhoehung von Gelaende, Wasser und Huetten in 3D
 
 // Animation: Scheitel -12 h ... +12 h in 10-min-Schritten, 144 Bilder in ~15 s,
 // dann von vorn.
@@ -607,7 +607,7 @@ export default function OverhakenMap({
   const [grid, setGrid] = useState<Grid | null>(null);
   const [failed, setFailed] = useState<Verein | null>(null);
   const [threeD, setThreeD] = useState(hasWebGL);
-  const [exag, setExag] = useState(1); // 1x: Wasserhoehe an den Huetten stimmt
+  const [exag, setExag] = useState(1);
   const canvas = useRef<HTMLCanvasElement>(null);
   const frame = useRef<HTMLDivElement>(null);
   const cursor = useCursor();
@@ -870,7 +870,7 @@ export default function OverhakenMap({
           <button
             type="button"
             className={`chart-btn${exag > 1 ? " on" : ""}`}
-            title="Gelände und Wasser überhöhen (Hütten bleiben in echter Höhe)"
+            title="Gelände, Wasser und Hütten überhöhen"
             onClick={() => setExag((x) => (x > 1 ? 1 : EXAG))}
           >
             {exag}× Höhe
@@ -1253,7 +1253,7 @@ export default function OverhakenMap({
           3D: Hüttenformen aus dem amtlichen Gebäudemodell{" "}
           <a href="https://suche.transparenz.hamburg.de/dataset/3d-gebaeudemodell-lod2-de-hamburg2" target="_blank" rel="noreferrer">
             LoD2-DE
-          </a>{" "}. „3× Höhe“ überhöht nur Gelände und Wasser.
+          </a>{" "}. „3× Höhe“ überhöht Gelände, Wasser und Hütten.
           <br />
           Annahme: Wasser
           fließt mit {String(a.flow_m_s ?? 0).replace(".", ",")} m/s vom Strom über schon

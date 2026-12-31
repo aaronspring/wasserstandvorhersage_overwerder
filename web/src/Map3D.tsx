@@ -6,8 +6,8 @@ import { claimPinch, type Home } from "./useZoom";
 
 // 3D-Ansicht der Overhaken-Karte (three.js, eigenes Paket):
 // Gelaende (2-m-Raster) mit Luftbild, Wasserflaeche aus derselben Rechnung wie
-// die 2D-Karte und die Gebaeude. Gelaende und Wasser lassen sich ueberhoehen
-// (`exag`); Gebaeude behalten ihre Hoehe und stehen auf dem ueberhoehten Boden.
+// die 2D-Karte und die Gebaeude. `exag` ueberhoeht alle drei gleich, sonst stuende
+// das Wasser an den Waenden zu hoch.
 // Gebaeude: LoD2-Flaechen (`walls`/`roof` im Asset, `inundation.py`). Fehlen sie,
 // steht auf dem echten Grundriss ein PLATZHALTER-Satteldach (EAVES_M, PITCH).
 
@@ -63,7 +63,7 @@ interface Props {
   photoUrl: string | null;
   /** Bodenfarben (1 Pixel je Zelle); beim Luftbild nur der Elbstrand darueber. */
   groundMap: HTMLCanvasElement | null;
-  /** Ueberhoehung von Gelaende und Wasser. */
+  /** Ueberhoehung von Gelaende, Wasser und Gebaeuden. */
   exag: number;
   controls: MutableRefObject<Controls3D | null>;
   /** Zeiger bzw. Tippen; null = nichts getroffen oder Ansicht bewegt. */
@@ -261,7 +261,8 @@ export default function Map3D(p: Props) {
     const roof = new THREE.MeshLambertMaterial({ color: ROOF, side: THREE.DoubleSide });
     const parz: THREE.Sprite[] = [];
     const solid: THREE.Object3D[] = [waterMesh, ground]; // Ziele fuer den Zeiger
-    // Objekte auf dem Boden: [Objekt, Hoehe bei 1x, Bodenhoehe m NHN]
+    const tall: THREE.Object3D[] = [ground, waterMesh]; // werden ueberhoeht
+    // Schilder: [Objekt, Hoehe bei 1x, mitwachsender Teil davon (m NHN)]
     const standing: [THREE.Object3D, number, number][] = [];
     for (const b of buildings) {
       const f = hasLod2(b) ? { walls: b.walls!, roof: b.roof! } : gable(b);
@@ -269,14 +270,15 @@ export default function Map3D(p: Props) {
         m.userData.alkisId = b.alkis_id;
         scene.add(m);
         solid.push(m);
-        standing.push([m, 0, b.base_m]);
+        tall.push(m);
       }
       if (!b.parzelle) continue;
       const pts = f.roof.flat();
       const mean = (k: 0 | 1) => pts.reduce((s, q) => s + q[k], 0) / pts.length;
       const s = label(b.parzelle);
-      s.position.set(...to([mean(0), mean(1), Math.max(...pts.map((q) => q[2])) + 0.8]));
-      standing.push([s, s.position.y, b.base_m]);
+      const ridge = Math.max(...pts.map((q) => q[2]));
+      s.position.set(...to([mean(0), mean(1), ridge + 0.8]));
+      standing.push([s, s.position.y, ridge]);
       parz.push(s);
       scene.add(s);
     }
@@ -405,9 +407,9 @@ export default function Map3D(p: Props) {
     });
     ro.observe(el);
     const stretch = (k: number) => {
-      ground.scale.y = waterMesh.scale.y = k;
+      for (const o of tall) o.scale.y = k;
       renderer.shadowMap.needsUpdate = true;
-      for (const [o, y0, base] of standing) o.position.y = y0 + base * (k - 1);
+      for (const [o, y0, part] of standing) o.position.y = y0 + part * (k - 1);
       const dy = c[1] * (k - stretched.current); // Blickpunkt bleibt auf Bodenhoehe
       stretched.current = k;
       ctl.target.y += dy;
