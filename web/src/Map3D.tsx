@@ -2,9 +2,9 @@ import { useEffect, useRef, type MutableRefObject } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 
-import { HOME } from "./useZoom";
+import { claimPinch, HOME } from "./useZoom";
 
-// 3D-Ansicht der Overhaken-Karte (three.js, erst beim Einschalten geladen):
+// 3D-Ansicht der Overhaken-Karte (three.js, eigenes Paket):
 // Gelaende (2-m-Raster) mit Luftbild, Wasserflaeche aus derselben Rechnung wie
 // die 2D-Karte und die Gebaeude. Gelaende und Wasser lassen sich ueberhoehen
 // (`exag`); Gebaeude behalten ihre Hoehe und stehen auf dem ueberhoehten Boden.
@@ -207,6 +207,7 @@ export default function Map3D(p: Props) {
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.shadowMap.enabled = true;
+    renderer.shadowMap.autoUpdate = false; // nur nach Aufbau und Ueberhoehung (`stretch`)
     el.appendChild(renderer.domElement);
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(dark ? 0x1b242c : 0xcfe0ea);
@@ -300,6 +301,17 @@ export default function Map3D(p: Props) {
     ctl.minDistance = dist / 12;
     ctl.maxDistance = dist * 1.5;
 
+    // Mausrad: im Startausschnitt nach aussen bzw. am Anschlag scrollt die Seite
+    // (OrbitControls faengt sonst jedes Rad-Ereignis ab).
+    const onWheel = (e: WheelEvent) => {
+      const d = ctl.getDistance();
+      const stuck =
+        e.deltaY > 0 ? d >= (dist / HOME.k) * 0.999 : !e.deltaY || d <= ctl.minDistance * 1.001;
+      if (stuck) e.stopPropagation();
+    };
+    el.addEventListener("wheel", onWheel, { capture: true, passive: true });
+    const releasePinch = claimPinch(el);
+
     let raf = 0;
     const draw = () => {
       cancelAnimationFrame(raf);
@@ -387,6 +399,7 @@ export default function Map3D(p: Props) {
     ro.observe(el);
     const stretch = (k: number) => {
       ground.scale.y = waterMesh.scale.y = k;
+      renderer.shadowMap.needsUpdate = true;
       for (const [o, y0, base] of standing) o.position.y = y0 + base * (k - 1);
       const dy = c[1] * (k - stretched.current); // Blickpunkt bleibt auf Bodenhoehe
       stretched.current = k;
@@ -421,6 +434,9 @@ export default function Map3D(p: Props) {
       cancelAnimationFrame(pickRaf);
       ro.disconnect();
       ctl.dispose();
+      el.removeEventListener("wheel", onWheel, { capture: true });
+      releasePinch();
+      sun.dispose();
       scene.traverse((o) => {
         const m = o as THREE.Mesh;
         m.geometry?.dispose();
@@ -430,6 +446,7 @@ export default function Map3D(p: Props) {
         }
       });
       renderer.dispose();
+      renderer.forceContextLoss();
       renderer.domElement.remove();
     };
   }, [w, h, cell, z, nodata, buildings, labels, photoUrl, groundMap, dark, controls, onPick]);
@@ -442,41 +459,53 @@ export default function Map3D(p: Props) {
   // schneidet das Gelaende die Uferlinie.
   const { cellWater, levelCm, color } = p;
   useEffect(() => {
-    const a = api.current;
-    if (!a) return;
-    const pos = a.water.getAttribute("position") as THREE.BufferAttribute;
-    const col = a.water.getAttribute("color") as THREE.BufferAttribute;
-    const rgb = new THREE.Color();
-    const cells = Array.from({ length: w * h }, (_, i) => cellWater(i));
-    // Trockene Zelle am Ufer: Spiegel des nassen Nachbarn weiterfuehren (hoechstens
-    // bis zum Gelaende) und flaches Wasser ausblenden. So laeuft das Ufer weich
-    // aus statt in Zacken im 2-m-Raster.
-    const shore = (i: number): number | null => {
-      if (z[i] === nodata) return null;
-      let s: number | null = null;
-      for (let dy = -1; dy <= 1; dy++)
-        for (let dx = -1; dx <= 1; dx++) {
-          const x = (i % w) + dx;
-          const y = Math.floor(i / w) + dy;
-          if (x < 0 || y < 0 || x >= w || y >= h) continue;
-          const n = cells[y * w + x];
-          if (n && (s == null || n.surface > s)) s = Math.min(n.surface, z[i]);
-        }
-      return s;
+    const fill = () => {
+      const a = api.current;
+      if (!a) return;
+      const pos = a.water.getAttribute("position") as THREE.BufferAttribute;
+      const col = a.water.getAttribute("color") as THREE.BufferAttribute;
+      const rgb = new THREE.Color();
+      const cells = Array.from({ length: w * h }, (_, i) => cellWater(i));
+      // Trockene Zelle am Ufer: Spiegel des nassen Nachbarn weiterfuehren (hoechstens
+      // bis zum Gelaende) und flaches Wasser ausblenden. So laeuft das Ufer weich
+      // aus statt in Zacken im 2-m-Raster.
+      const shore = (i: number): number | null => {
+        if (z[i] === nodata) return null;
+        let s: number | null = null;
+        for (let dy = -1; dy <= 1; dy++)
+          for (let dx = -1; dx <= 1; dx++) {
+            const x = (i % w) + dx;
+            const y = Math.floor(i / w) + dy;
+            if (x < 0 || y < 0 || x >= w || y >= h) continue;
+            const n = cells[y * w + x];
+            if (n && (s == null || n.surface > s)) s = Math.min(n.surface, z[i]);
+          }
+        return s;
+      };
+      for (let i = 0; i < w * h; i++) {
+        const c = cells[i];
+        const edge = c ? null : shore(i);
+        const ground = z[i] === nodata ? levelCm : z[i];
+        pos.setY(i, (c ? c.surface : (edge ?? Math.min(ground - 5, levelCm))) / 100);
+        const [r, g, b] = color(c?.depth ?? 0);
+        rgb.setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace);
+        col.setXYZW(i, rgb.r, rgb.g, rgb.b, c ? 0.74 * Math.min(1, c.depth / FADE_CM) : 0);
+      }
+      pos.needsUpdate = col.needsUpdate = true;
+      a.water.computeVertexNormals();
+      a.draw();
     };
-    for (let i = 0; i < w * h; i++) {
-      const c = cells[i];
-      const edge = c ? null : shore(i);
-      const ground = z[i] === nodata ? levelCm : z[i];
-      pos.setY(i, (c ? c.surface : (edge ?? Math.min(ground - 5, levelCm))) / 100);
-      const [r, g, b] = color(c?.depth ?? 0);
-      rgb.setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace);
-      col.setXYZW(i, rgb.r, rgb.g, rgb.b, c ? 0.74 * Math.min(1, c.depth / FADE_CM) : 0);
-    }
-    pos.needsUpdate = col.needsUpdate = true;
-    a.water.computeVertexNormals();
-    a.draw();
+    // Hoechstens einmal pro Bild (Hover im Diagramm feuert oefter).
+    const id = requestAnimationFrame(fill);
+    return () => cancelAnimationFrame(id);
   }, [cellWater, levelCm, color, w, h, z, nodata, buildings, labels, photoUrl, groundMap, dark]);
 
-  return <div ref={host} className="map-3d" />;
+  return (
+    <div
+      ref={host}
+      className="map-3d"
+      role="img"
+      aria-label="3D-Karte von Overhaken: Gelände, Wasser und Hütten"
+    />
+  );
 }

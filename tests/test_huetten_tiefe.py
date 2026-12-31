@@ -28,6 +28,12 @@ def test_table_onset_and_floor():
     assert pd.isna(t.loc["b", "fussboden_860"])
 
 
+def test_floor_stays_dry_behind_spill():
+    # 3,20 m NHN liegt ueber dem Fussboden von b (3,10 m), aber unter der Schwelle.
+    t = ht.build_table(HUTS, -5.0, [820], pd.Series({"a": 10.0, "b": 10.0, "c": 10.0}))
+    assert t["fussboden_820"].to_dict() == {"a": 10, "b": -10, "c": -40}
+
+
 def test_unknown_parzelle_is_rejected(tmp_path):
     p = tmp_path / "f.csv"
     p.write_text("parzelle,fussboden_cm\n999,30\n")

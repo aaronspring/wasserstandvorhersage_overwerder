@@ -63,6 +63,9 @@ def build_table(huts, gauge_zero_m, levels, floors=None) -> pd.DataFrame:
         out[f"tiefe_{lv:g}"] = depth.astype(int)
         if floors is not None:
             inside = (lv / 100 + gauge_zero_m - huts["base_m"]) * 100 - floors
+            # Hinter der Schwelle steht am Haus nichts: hoechstens Bodenhoehe.
+            dry = lv / 100 + gauge_zero_m < huts["spill_m"]
+            inside = inside.mask(dry, inside.clip(upper=-floors))
             out[f"fussboden_{lv:g}"] = inside.reindex(huts.index).round()
     return out.sort_values("nass_ab_cm")
 

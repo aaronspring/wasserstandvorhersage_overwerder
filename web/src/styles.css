@@ -638,7 +638,7 @@ body {
 }
 
 .map-frame-3d {
-  /* ganze Karte (9:7), durch die Kippung in der Hoehe gestaucht */
+  /* Startausschnitt wie 2D, durch die Kippung in der Hoehe gestaucht */
   aspect-ratio: 1.62;
   cursor: grab;
 }

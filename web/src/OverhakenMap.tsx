@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
+import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 
 import PlayButton from "./PlayButton";
 import {
@@ -28,11 +28,29 @@ import InfoMenu, { EXPLAINERS } from "./InfoMenu";
 // Gelaende-Asset aus `inundation.py` (web/public/overhaken.json),
 // Methodik in docs/INUNDATION.md.
 
-// three.js erst laden, wenn jemand die 3D-Ansicht einschaltet.
+// three.js als eigenes Paket, damit Diagramm und Vorhersage nicht darauf warten.
 const Map3D = lazy(() => import("./Map3D"));
 
+/** Scheitert 3D (Paket nicht geladen, Grafikfehler), bleibt die Seite stehen. */
+class Fallback2D extends Component<{ onFail: () => void; children: ReactNode }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch() {
+    this.props.onFail();
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
 /** 3D ist Standard; ohne WebGL bleibt es bei der 2D-Karte. */
-const hasWebGL = () => !!document.createElement("canvas").getContext("webgl2");
+const hasWebGL = () => {
+  const gl = document.createElement("canvas").getContext("webgl2");
+  gl?.getExtension("WEBGL_lose_context")?.loseContext(); // Kontexte sind knapp
+  return !!gl;
+};
 const EXAG = 3; // Ueberhoehung von Gelaende und Wasser in 3D
 
 const ASSET_URL = `${import.meta.env.BASE_URL}overhaken.json`;
@@ -750,10 +768,10 @@ export default function OverhakenMap({
   // Hoechstens einmal pro Bildschirmbild neu zeichnen (Hover feuert oefter).
   useEffect(() => {
     const ctx = canvas.current?.getContext("2d");
-    if (!ctx || !grid || !water) return;
+    if (threeD || !ctx || !grid || !water) return;
     const id = requestAnimationFrame(() => paint(ctx, grid, water, dark, style));
     return () => cancelAnimationFrame(id);
-  }, [grid, water, dark, style]);
+  }, [grid, water, dark, style, threeD]);
 
   const bldg = useMemo(() => {
     if (!grid || !level || !pond) return [];
@@ -943,7 +961,6 @@ export default function OverhakenMap({
             <button
               type="button"
               className={`chart-btn${exag > 1 ? " on" : ""}`}
-              aria-pressed={exag > 1}
               title="Gelände und Wasser überhöhen (Hütten bleiben in echter Höhe)"
               onClick={() => setExag((x) => (x > 1 ? 1 : EXAG))}
             >
@@ -969,6 +986,7 @@ export default function OverhakenMap({
           }}
           onClick={clickToggle}
         >
+          <Fallback2D onFail={() => setThreeD(false)}>
           <Suspense fallback={<p className="status">Lade 3D-Ansicht …</p>}>
             <Map3D
               width={a.width}
@@ -993,6 +1011,7 @@ export default function OverhakenMap({
               dark={dark}
             />
           </Suspense>
+          </Fallback2D>
           <div className="map-zoom">
             <button
               type="button"
@@ -1028,7 +1047,7 @@ export default function OverhakenMap({
         ref={frame}
         hidden={threeD}
         className={`map-frame${zoomed ? " zoomed" : ""}`}
-        style={{ aspectRatio: `${wm} / ${hm}`, touchAction: zoom.moved ? "none" : "pan-y" }}
+        style={{ aspectRatio: `${wm} / ${hm}`, touchAction: zoom.moved && zoomed ? "none" : "pan-y" }}
         {...zoom.handlers}
         onPointerDown={(e) => {
           downAt.current = { x: e.clientX, y: e.clientY };

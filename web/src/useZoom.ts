@@ -36,6 +36,26 @@ export function zoomAt(v: View, f: number, cx: number, cy: number, w: number, h:
   return clamp({ k, x: cx - (cx - v.x) * r, y: cy - (cy - v.y) * r }, w, h);
 }
 
+/** Zwei Finger auf `el` gehoeren der Karte, nicht dem Seitenzoom; Pointer-Events
+ *  (fuer den Pinch selbst) kommen trotzdem an. Liefert die Aufraeum-Funktion. */
+export function claimPinch(el: HTMLElement): () => void {
+  const onTouch = (e: TouchEvent) => {
+    if (e.touches.length >= 2) e.preventDefault();
+  };
+  // Safari: eigene Gesture-Events fuer den Seitenzoom.
+  const onGesture = (e: Event) => e.preventDefault();
+  el.addEventListener("touchstart", onTouch, { passive: false });
+  el.addEventListener("touchmove", onTouch, { passive: false });
+  el.addEventListener("gesturestart", onGesture);
+  el.addEventListener("gesturechange", onGesture);
+  return () => {
+    el.removeEventListener("touchstart", onTouch);
+    el.removeEventListener("touchmove", onTouch);
+    el.removeEventListener("gesturestart", onGesture);
+    el.removeEventListener("gesturechange", onGesture);
+  };
+}
+
 /** `ready`: Rahmen ist gerendert (die Karte erscheint erst nach dem Laden). */
 export function useZoom(frame: RefObject<HTMLDivElement | null>, ready: boolean) {
   // null = Startausschnitt (folgt der Rahmengroesse, Seite bleibt scrollbar).
@@ -50,6 +70,7 @@ export function useZoom(frame: RefObject<HTMLDivElement | null>, ready: boolean)
     if (!el) return;
     const ro = new ResizeObserver(() => {
       const r = el.getBoundingClientRect();
+      if (!r.width || !r.height) return; // ausgeblendet (3D): Ausschnitt behalten
       setSize({ w: r.width, h: r.height });
       setView((v) => v && clamp(v, r.width, r.height));
     });
@@ -69,6 +90,7 @@ export function useZoom(frame: RefObject<HTMLDivElement | null>, ready: boolean)
     const el = frame.current;
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
+      if (!e.deltaY) return; // seitliches Wischen auf dem Trackpad
       // Zeilen/Seiten-Modus (Firefox) grob in Pixel umrechnen.
       const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1);
       // Trackpad-Pinch (ctrlKey) liefert kleine Deltas -> staerker gewichten.
@@ -82,24 +104,11 @@ export function useZoom(frame: RefObject<HTMLDivElement | null>, ready: boolean)
         zoomAt(v ?? homeView(r.width, r.height), f, e.clientX - r.left, e.clientY - r.top, r.width, r.height),
       );
     };
-    // Zwei Finger auf der Karte: Pinch gehoert der Karte, nicht dem Seitenzoom.
-    // Pointer-Events (fuer den Pinch selbst) kommen trotzdem an.
-    const onTouch = (e: TouchEvent) => {
-      if (e.touches.length >= 2) e.preventDefault();
-    };
-    // Safari: eigene Gesture-Events fuer den Seitenzoom.
-    const onGesture = (e: Event) => e.preventDefault();
     el.addEventListener("wheel", onWheel, { passive: false });
-    el.addEventListener("touchstart", onTouch, { passive: false });
-    el.addEventListener("touchmove", onTouch, { passive: false });
-    el.addEventListener("gesturestart", onGesture);
-    el.addEventListener("gesturechange", onGesture);
+    const release = claimPinch(el);
     return () => {
       el.removeEventListener("wheel", onWheel);
-      el.removeEventListener("touchstart", onTouch);
-      el.removeEventListener("touchmove", onTouch);
-      el.removeEventListener("gesturestart", onGesture);
-      el.removeEventListener("gesturechange", onGesture);
+      release();
     };
   }, [frame, ready]);
 
