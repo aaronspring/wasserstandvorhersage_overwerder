@@ -61,15 +61,12 @@ treffen kann, gehört nach `AGENTS.md`.
 
 - Das DGM1 füllt Wasserflächen mit Platzhaltern (Elbe 2,00 m, See 1,00 m). Ohne
   `water_fill_mask` wirkt die Elbe als 2-m-Schwelle.
-- Nach Änderung von `INUNDATION_*`, `SOIL_*`, `OVERHAKEN_*`, `VEREINE` oder `DOP_*` in
-  `config.py` die eingecheckten Karten-Assets mit `inundation.py` neu erzeugen
+- Nach Änderung von `INUNDATION_*`, `SOIL_*`, `OVERHAKEN_*` oder `DOP_*` in `config.py`
+  das eingecheckte Karten-Asset mit `inundation.py` neu erzeugen
   (`uv sync --extra gelaende`, Import bleibt lazy).
 - Im ZIP fehlende Kacheln merkt sich `out/dgm1/absent.txt`; sie werden danach nicht
   erneut gesucht.
 - Gebäude über `alkis_id` ansprechen, nicht über `nr`: Die laufende Nummer verschiebt
   sich, wenn Gebäude hinzukommen.
-- Für Overhaken zeigt die Karte nur Gebäude aus `OVERHAKEN_PARZELLEN`. Gebäude ohne LoD2-Grundriss
+- Die Karte zeigt nur Gebäude aus `OVERHAKEN_PARZELLEN`. Gebäude ohne LoD2-Grundriss
   brauchen zusätzlich einen Eintrag `manuell-*` in `OVERHAKEN_MANUELLE_GEBAEUDE`.
-- Hüttennummern der anderen Vereine stehen in `osm_huettennummern.json` (OSM, ODbL):
-  einmalig zugeordnet, von Hand pflegbar. AWV 09 hat in OSM keine Nummern.
-- Die Umrisse dieser Vereine in `config.VEREINE` sind geschätzt, keine amtlichen Grenzen.

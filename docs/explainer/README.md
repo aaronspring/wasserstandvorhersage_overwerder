@@ -1,6 +1,6 @@
 # Erklärseiten (Archify)
 
-Die Web-App verlinkt drei statische Erklärseiten über je ein ⓘ-Symbol (`web/src/InfoMenu.tsx`): am Seitentitel die App-Übersicht, in der Kopfzeile von „Pegel Over“ das Modell, neben der Vereinsauswahl der Karte die Überflutungskarte. Die App-Übersicht verlinkt die beiden anderen Seiten (absolute GitHub-Pages-URLs, Archify erlaubt keine relativen Links).
+Die Web-App verlinkt drei statische Erklärseiten über je ein ⓘ-Symbol (`web/src/InfoMenu.tsx`): am Seitentitel die App-Übersicht, in der Button-Leiste der Vorhersage-Karte das Modell, am Titel der Overhaken-Karte die Überflutungskarte. Die App-Übersicht verlinkt die beiden anderen Seiten (absolute GitHub-Pages-URLs, Archify erlaubt keine relativen Links).
 
 | Seite | Entwurf | Ausgabe |
 | --- | --- | --- |
@@ -8,12 +8,10 @@ Die Web-App verlinkt drei statische Erklärseiten über je ein ⓘ-Symbol (`web/
 | Das Vorhersagemodell | `modell.archify.md` (+ `sample_day.csv`, `tau_sweep.csv`) | `web/public/explainer/modell.html` |
 | So rechnet die Überflutungskarte | `ueberflutung.archify.md` (+ `ueberflutung_nass.csv`, `karte-sturmflut.jpg`) | `web/public/explainer/ueberflutung.html` |
 
-Die Seiten sind ein **Snapshot** (Modell vom 30.11.2026, App und Überflutungskarte
-vom 31.12.2026 mit der Vereinsauswahl): Die Zahlen der Modellseite
+Die Seiten sind ein **Snapshot vom 30.11.2026**: Die Zahlen der Modellseite
 (Kalibrierung, Fehler, Rückblick-Test) stammen aus 30 Tagen PEGELONLINE-Messung,
 die der Überflutungsseite (nasse Fläche und Hütten je Wasserstand) aus
-`web/public/overhaken.json`, die Marken je Verein aus `web/src/vereine.ts` und
-`docs/INUNDATION.md`. Nach `inundation.py` die Tabellen neu auswerten.
+`web/public/overhaken.json`. Nach `inundation.py` die Tabelle neu auswerten.
 Nichts davon wird automatisch aktualisiert; das Kartenbild zeigt eine
 Demo-Sturmflut (`export_web.py --demo --demo-surge-cm 220`). Quellenverweise sind auf einen
 Commit gepinnt und zeigen dessen Codezeilen.

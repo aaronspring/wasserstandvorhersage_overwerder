@@ -16,10 +16,8 @@ import { fmtDateShort, fmtTime, fmtWeekday } from "./format";
 import type { Payload, Point } from "./types";
 import type { CellWater, Controls3D, Pick3D } from "./Map3D";
 import InfoMenu, { EXPLAINERS } from "./InfoMenu";
-import { VEREINE, vereinToUrl, type Verein } from "./vereine";
 
-// Karte der Kolonie Overhaken (bzw. des gewaehlten Vereins, `vereine.ts`)
-// zum per Klick fixierten Zeitpunkt (sonst
+// Karte der Kolonie Overhaken zum per Klick fixierten Zeitpunkt (sonst
 // Mauszeiger im Chart, sonst "jetzt"). Zelle nass, sobald das laufende Maximum des
 // Wasserstands ihre Ueberlaufhoehe erreicht; Spiegel = max(Wasserstand,
 // Ueberlaufhoehe - Versickerung seit dem letzten Kontakt zum Strom), Tiefe =
@@ -27,7 +25,7 @@ import { VEREINE, vereinToUrl, type Verein } from "./vereine";
 // (Boden nach der Flut gesaettigt).
 // Trockener Boden schluckt beim Auflauf zuerst Wasser: Oberflaechenwasser steht
 // erst, wenn der Anstieg die Versickerung uebersteigt (Bodenspeicher, `pondFn`).
-// Gelaende-Asset aus `inundation.py` (web/public/<verein>.json),
+// Gelaende-Asset aus `inundation.py` (web/public/overhaken.json),
 // Methodik in docs/INUNDATION.md.
 
 // three.js als eigenes Paket, damit Diagramm und Vorhersage nicht darauf warten.
@@ -55,6 +53,7 @@ const hasWebGL = () => {
 };
 const EXAG = 3; // Ueberhoehung von Gelaende und Wasser in 3D
 
+const ASSET_URL = `${import.meta.env.BASE_URL}overhaken.json`;
 // Animation: Scheitel -12 h ... +12 h in 10-min-Schritten, 144 Bilder in ~15 s,
 // dann von vorn.
 const ANIM_HALF_MS = FLOOD_HALF_MS;
@@ -110,7 +109,6 @@ interface Soil {
 }
 
 interface Grid {
-  verein: Verein;
   a: Asset;
   z: Int16Array;
   spill: Int16Array;
@@ -127,11 +125,10 @@ function bytes(b64: string): ArrayBuffer {
   return out.buffer;
 }
 
-function decode(a: Asset, verein: Verein): Grid {
+function decode(a: Asset): Grid {
   const z = new Int16Array(bytes(a.z_cm));
   const cls = new Uint8Array(bytes(a.cls));
   return {
-    verein,
     a,
     z,
     spill: new Int16Array(bytes(a.spill_cm)),
@@ -596,16 +593,12 @@ function scenarioLevel(s: Scenario | null, ev: Events, gaugeZero: number): Scena
 export default function OverhakenMap({
   data,
   dark,
-  verein,
-  setVerein,
 }: {
   data: Payload;
   dark: boolean;
-  verein: Verein;
-  setVerein: (v: Verein) => void;
 }) {
   const [grid, setGrid] = useState<Grid | null>(null);
-  const [failed, setFailed] = useState<Verein | null>(null);
+  const [missing, setMissing] = useState(false);
   const [threeD, setThreeD] = useState(hasWebGL);
   const [exag, setExag] = useState(1); // 1x: Wasserhoehe an den Huetten stimmt
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -629,31 +622,15 @@ export default function OverhakenMap({
     }
   };
 
-  // Die alte Karte bleibt stehen, bis das Asset des neuen Vereins da ist.
-  const [attempt, setAttempt] = useState(0); // "Erneut versuchen"
   useEffect(() => {
-    let stale = false;
-    setFailed(null);
-    fetch(`${import.meta.env.BASE_URL}${verein.key}.json`)
+    fetch(ASSET_URL)
       .then((r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         return r.json();
       })
-      .then((a: Asset) => {
-        if (!stale) setGrid(decode(a, verein));
-      })
-      .catch(() => {
-        if (!stale) setFailed(verein);
-      });
-    return () => {
-      stale = true;
-    };
-  }, [verein, attempt]);
-  const chooseVerein = (key: string) => {
-    const v = VEREINE.find((x) => x.key === key) ?? VEREINE[0];
-    setVerein(v);
-    vereinToUrl(v);
-  };
+      .then((a: Asset) => setGrid(decode(a)))
+      .catch(() => setMissing(true));
+  }, []);
 
   const events = useEvents();
 
@@ -778,18 +755,12 @@ export default function OverhakenMap({
     return c;
   }, [grid, threeD, style]);
 
-  const zoom = useZoom(frame, !!(grid && level && lv && water), (grid?.verein ?? verein).home);
+  const zoom = useZoom(frame, !!(grid && level && lv && water));
   // Zurueck zur Vorhersage: Ausschnitt wie beim Start.
   useScenarioEnd(() => {
     zoom.reset();
     controls3D.current?.reset();
   });
-  // Anderer Verein: dessen Startausschnitt, Ablesung der alten Karte verwerfen.
-  // (Die 3D-Ansicht wird per `key` neu aufgebaut.)
-  useEffect(() => {
-    zoom.reset();
-    setProbe(null);
-  }, [grid, zoom.reset]);
 
   // Ohne Luftbild im Asset (WMS beim Erzeugen nicht erreichbar) waere der
   // Luftbild-Stil leer -> dann Hoehen zeigen.
@@ -823,82 +794,9 @@ export default function OverhakenMap({
     }));
   }, [grid, level, pond]);
 
-  const picker = (
-    <div className="card-head">
-      <select
-        className="map-verein"
-        aria-label="Verein"
-        title={verein.name}
-        value={verein.key}
-        onChange={(e) => chooseVerein(e.target.value)}
-      >
-        {VEREINE.map((x) => (
-          <option key={x.key} value={x.key}>
-            {x.name}
-          </option>
-        ))}
-      </select>
-      <div className="map-styles" role="group" aria-label="Kartenstil">
-        {MAP_STYLES.map((m) => (
-          <button
-            type="button"
-            key={m.key}
-            className={`chart-btn${style === m.key ? " on" : ""}`}
-            aria-pressed={style === m.key}
-            title={
-              m.key === "luftbild" && !hasPhoto ? "Luftbild nicht verfügbar" : m.title
-            }
-            disabled={m.key === "luftbild" && !hasPhoto}
-            onClick={() => chooseStyle(m.key)}
-          >
-            {m.label}
-          </button>
-        ))}
-        <button
-          type="button"
-          className={`chart-btn${threeD ? " on" : ""}`}
-          aria-pressed={threeD}
-          title="Gelände, Wasser und Gebäude räumlich"
-          onClick={() => {
-            setProbe(null);
-            setThreeD((x) => !x);
-          }}
-        >
-          3D
-        </button>
-        {threeD && (
-          <button
-            type="button"
-            className={`chart-btn${exag > 1 ? " on" : ""}`}
-            title="Gelände und Wasser überhöhen (Hütten bleiben in echter Höhe)"
-            onClick={() => setExag((x) => (x > 1 ? 1 : EXAG))}
-          >
-            {exag}× Höhe
-          </button>
-        )}
-      </div>
-      <InfoMenu explainer={EXPLAINERS.ueberflutung} />
-    </div>
-  );
-  const loadNote = failed ? (
-    <p className="map-note" role="alert">
-      Karte „{failed.short}“ konnte nicht geladen werden.{" "}
-      <button type="button" className="chart-btn" onClick={() => setAttempt((n) => n + 1)}>
-        Erneut versuchen
-      </button>
-    </p>
-  ) : grid?.verein !== verein ? (
-    <p className="map-note" role="status">
-      Lade Karte „{verein.short}“ …
-    </p>
-  ) : null;
+  if (missing) return null;
   if (!grid || !level || !lv || !water) {
-    return (
-      <section className="map-card">
-        {picker}
-        {loadNote}
-      </section>
-    );
+    return <section className="map-card status">Lade Overhaken-Karte …</section>;
   }
 
   const a = grid.a;
@@ -937,7 +835,7 @@ export default function OverhakenMap({
       : `0 0 ${wm} ${hm}`;
 
   const bldgText = (b: (typeof bldg)[number], d: number | null) => [
-    `${!b.parzelle ? "Gebäude ohne Nummer" : /^\d/.test(b.parzelle) ? `${grid.verein.osm ? "Hütte" : "Parzelle"} ${b.parzelle}` : b.parzelle}` +
+    `${!b.parzelle ? `Gebäude ${b.nr}` : /^\d/.test(b.parzelle) ? `Parzelle ${b.parzelle}` : b.parzelle}` +
       (b.address ? ` (${b.address})` : ""),
     `Boden ${b.base_m.toFixed(2)} m NHN`,
     d == null ? "trocken" : `Wasser ${Math.round(d)} cm über Boden`,
@@ -1003,10 +901,12 @@ export default function OverhakenMap({
 
   return (
     <section className="map-card">
-      {picker}
-      {loadNote}
       <div className="map-head">
         <div>
+          <h2>
+            Overhaken zum gewählten Zeitpunkt{" "}
+            <InfoMenu className="map-info" explainer={EXPLAINERS.ueberflutung} />
+          </h2>
           <p className="map-when">
             <span className={`map-src map-src-${source}`}>{label}</span>
             {scen ? (
@@ -1029,10 +929,54 @@ export default function OverhakenMap({
             )}
           </p>
         </div>
-        <p className="map-stats" title="Pegel Over">
-          {Math.round(overCm)} cm{" "}
-          <span className="muted">({(lv.now / 100).toFixed(2).replace(".", ",")} m NHN)</span>
-        </p>
+        <div className="map-styles" role="group" aria-label="Kartenstil">
+          {MAP_STYLES.map((m) => (
+            <button
+              type="button"
+              key={m.key}
+              className={`chart-btn${style === m.key ? " on" : ""}`}
+              aria-pressed={style === m.key}
+              title={
+                m.key === "luftbild" && !hasPhoto ? "Luftbild nicht verfügbar" : m.title
+              }
+              disabled={m.key === "luftbild" && !hasPhoto}
+              onClick={() => chooseStyle(m.key)}
+            >
+              {m.label}
+            </button>
+          ))}
+          <button
+            type="button"
+            className={`chart-btn${threeD ? " on" : ""}`}
+            aria-pressed={threeD}
+            title="Gelände, Wasser und Gebäude räumlich"
+            onClick={() => {
+              setProbe(null);
+              setThreeD((x) => !x);
+            }}
+          >
+            3D
+          </button>
+          {threeD && (
+            <button
+              type="button"
+              className={`chart-btn${exag > 1 ? " on" : ""}`}
+              title="Gelände und Wasser überhöhen (Hütten bleiben in echter Höhe)"
+              onClick={() => setExag((x) => (x > 1 ? 1 : EXAG))}
+            >
+              {exag}× Höhe
+            </button>
+          )}
+        </div>
+        <dl className="map-stats">
+          <div>
+            <dt>Over</dt>
+            <dd>
+              {Math.round(overCm)} cm{" "}
+              <span className="muted">({(lv.now / 100).toFixed(2).replace(".", ",")} m NHN)</span>
+            </dd>
+          </div>
+        </dl>
       </div>
       {threeD && (
         <div
@@ -1045,9 +989,6 @@ export default function OverhakenMap({
           <Fallback2D onFail={() => setThreeD(false)}>
           <Suspense fallback={<p className="status">Lade 3D-Ansicht …</p>}>
             <Map3D
-              key={grid.verein.key}
-              name={grid.verein.short}
-              home={grid.verein.home}
               width={a.width}
               height={a.height}
               cell={a.cell_m}
@@ -1230,22 +1171,6 @@ export default function OverhakenMap({
         )}
         <details className="muted foot-details">
           <summary>Details</summary>
-          {grid.verein.approx && (
-            <>
-              Auswahl der Gebäude ungefähr, nicht vom Verein bestätigt.
-              {grid.verein.osm && (
-                <>
-                  {" "}
-                  Hüttennummern ©{" "}
-                  <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
-                    OpenStreetMap-Mitwirkende
-                  </a>{" "}
-                  (ODbL).
-                </>
-              )}
-              <br />
-            </>
-          )}
           Mit der Maus über das Diagramm fahren; ein Klick fixiert den
           Zeitpunkt (nächster Klick löst ihn), dann zeigt die Maus auf der Karte die
           Wassertiefe.
@@ -1253,7 +1178,8 @@ export default function OverhakenMap({
           3D: Hüttenformen aus dem amtlichen Gebäudemodell{" "}
           <a href="https://suche.transparenz.hamburg.de/dataset/3d-gebaeudemodell-lod2-de-hamburg2" target="_blank" rel="noreferrer">
             LoD2-DE
-          </a>{" "}. „3× Höhe“ überhöht nur Gelände und Wasser.
+          </a>{" "}
+          (Parzelle 136 geschätzt). „3× Höhe“ überhöht nur Gelände und Wasser.
           <br />
           Annahme: Wasser
           fließt mit {String(a.flow_m_s ?? 0).replace(".", ",")} m/s vom Strom über schon
