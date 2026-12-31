@@ -152,7 +152,7 @@ Oktober-Scheitel liegen im Mittel **deutlich höher** als April-Scheitel.
 - **Zeitraum:** 2000-01-01 bis zum aktuellsten Archivstand (hier bis Juli 2026).
 - Es werden ausschließlich die im Dataset enthaltenen Pegel Over und
   Zollenspieker verwendet; der HPA-Pegel Hamburg St. Pauli ist nicht im
-  Langzeitarchiv (siehe `AGENTS.md`/`CLAUDE.md`).
+  Langzeitarchiv (siehe `AGENT_LEARNINGS.md`).
 
 ## Methodik
 
