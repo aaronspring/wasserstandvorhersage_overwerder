@@ -1,7 +1,10 @@
 """Netzfreie Tests fuer die Parzellen-Zuordnung der Overhaken-Gebaeude."""
 
+import json
 import os
+import re
 import sys
+from pathlib import Path
 
 import pandas as pd
 
@@ -63,3 +66,32 @@ def test_manual_buildings_closes_ring_at_utm_scale():
 def test_manual_buildings_are_labelled():
     for key in config.OVERHAKEN_MANUELLE_GEBAEUDE:
         assert key in config.OVERHAKEN_PARZELLEN
+
+
+def test_select_nimmt_nur_schwerpunkte_im_umriss():
+    df = pd.DataFrame({"alkis_id": ["in", "bbox"], "x": [1.0, 9.0], "y": [1.0, 9.0]})
+    dreieck = ((0, 0), (10, 0), (0, 10))
+    assert list(buildings.select(df, dreieck)["alkis_id"]) == ["in"]
+
+
+def test_vereine_assets_und_web_liste_passen_zusammen():
+    web = Path(__file__).resolve().parents[1] / "web"
+    keys = re.findall(
+        r'^    key: "([^"]+)"', (web / "src/vereine.ts").read_text(), re.M
+    )
+    assert keys == list(config.VEREINE)
+    assert keys[0] == "overhaken"  # Standard der Karte
+    seen: set[str] = set()
+    for key, v in config.VEREINE.items():
+        xmin, ymin, xmax, ymax = v["view"]
+        assert (xmax - xmin, ymax - ymin) == (540.0, 420.0)
+        asset = json.loads((web / f"public/{key}.json").read_text())
+        assert asset["extent"] == list(v["view"])
+        assert (web / "public" / asset["photo"]["file"]).exists()
+        ids = {b["alkis_id"] for b in asset["buildings"]}
+        assert ids and not ids & seen  # kein Gebaeude bei zwei Vereinen
+        seen |= ids
+        nummern = [b["parzelle"] for b in asset["buildings"] if b["parzelle"]]
+        assert len(nummern) == len(set(nummern)), key  # sonst Umriss falsch
+        for b in asset["buildings"]:  # ganz im Kartenausschnitt
+            assert all(0 <= x <= 540 and 0 <= y <= 420 for x, y in b["ring"])

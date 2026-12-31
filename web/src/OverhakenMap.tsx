@@ -15,8 +15,9 @@ import { MAX_ZOOM, useZoom } from "./useZoom";
 import { fmtDateShort, fmtTime, fmtWeekday } from "./format";
 import type { Payload, Point } from "./types";
 import InfoMenu, { EXPLAINERS } from "./InfoMenu";
+import { VEREINE, vereinFromUrl, vereinToUrl, type Verein } from "./vereine";
 
-// Karte der Kolonie Overhaken zum per Klick fixierten Zeitpunkt (sonst
+// Karte der Kolonie Overhaken (bzw. des gewaehlten Vereins, `vereine.ts`) zum per Klick fixierten Zeitpunkt (sonst
 // Mauszeiger im Chart, sonst "jetzt"). Zelle nass, sobald das laufende Maximum des
 // Wasserstands ihre Ueberlaufhoehe erreicht; Spiegel = max(Wasserstand,
 // Ueberlaufhoehe - Versickerung seit dem letzten Kontakt zum Strom), Tiefe =
@@ -24,10 +25,9 @@ import InfoMenu, { EXPLAINERS } from "./InfoMenu";
 // (Boden nach der Flut gesaettigt).
 // Trockener Boden schluckt beim Auflauf zuerst Wasser: Oberflaechenwasser steht
 // erst, wenn der Anstieg die Versickerung uebersteigt (Bodenspeicher, `pondFn`).
-// Gelaende-Asset aus `inundation.py` (web/public/overhaken.json),
+// Gelaende-Asset aus `inundation.py` (web/public/<verein>.json),
 // Methodik in docs/INUNDATION.md.
 
-const ASSET_URL = `${import.meta.env.BASE_URL}overhaken.json`;
 // Animation: Scheitel -12 h ... +12 h in 10-min-Schritten, 144 Bilder in ~15 s,
 // dann von vorn.
 const ANIM_HALF_MS = FLOOD_HALF_MS;
@@ -80,6 +80,7 @@ interface Soil {
 }
 
 interface Grid {
+  verein: Verein;
   a: Asset;
   z: Int16Array;
   spill: Int16Array;
@@ -96,10 +97,11 @@ function bytes(b64: string): ArrayBuffer {
   return out.buffer;
 }
 
-function decode(a: Asset): Grid {
+function decode(a: Asset, verein: Verein): Grid {
   const z = new Int16Array(bytes(a.z_cm));
   const cls = new Uint8Array(bytes(a.cls));
   return {
+    verein,
     a,
     z,
     spill: new Int16Array(bytes(a.spill_cm)),
@@ -569,7 +571,8 @@ export default function OverhakenMap({
   dark: boolean;
 }) {
   const [grid, setGrid] = useState<Grid | null>(null);
-  const [missing, setMissing] = useState(false);
+  const [verein, setVerein] = useState(vereinFromUrl);
+  const [failed, setFailed] = useState<Verein | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const frame = useRef<HTMLDivElement>(null);
   const cursor = useCursor();
@@ -591,15 +594,30 @@ export default function OverhakenMap({
     }
   };
 
+  // Die alte Karte bleibt stehen, bis das Asset des neuen Vereins da ist.
   useEffect(() => {
-    fetch(ASSET_URL)
+    let stale = false;
+    setFailed(null);
+    fetch(`${import.meta.env.BASE_URL}${verein.key}.json`)
       .then((r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         return r.json();
       })
-      .then((a: Asset) => setGrid(decode(a)))
-      .catch(() => setMissing(true));
-  }, []);
+      .then((a: Asset) => {
+        if (!stale) setGrid(decode(a, verein));
+      })
+      .catch(() => {
+        if (!stale) setFailed(verein);
+      });
+    return () => {
+      stale = true;
+    };
+  }, [verein]);
+  const chooseVerein = (key: string) => {
+    const v = VEREINE.find((x) => x.key === key) ?? VEREINE[0];
+    setVerein(v);
+    vereinToUrl(v);
+  };
 
   const events = useEvents();
 
@@ -698,6 +716,11 @@ export default function OverhakenMap({
   const zoom = useZoom(frame, !!(grid && level && lv && water));
   // Zurueck zur Vorhersage: ganze Karte wie beim Start.
   useScenarioEnd(zoom.reset);
+  // Anderer Verein: ganzer Ausschnitt, Ablesung der alten Karte verwerfen.
+  useEffect(() => {
+    zoom.reset();
+    setProbe(null);
+  }, [grid, zoom.reset]);
 
   // Ohne Luftbild im Asset (WMS beim Erzeugen nicht erreichbar) waere der
   // Luftbild-Stil leer -> dann Hoehen zeigen.
@@ -733,9 +756,29 @@ export default function OverhakenMap({
     }));
   }, [grid, level, pond]);
 
-  if (missing) return null;
+  const picker = (
+    <select
+      className="map-verein"
+      aria-label="Verein"
+      value={verein.key}
+      onChange={(e) => chooseVerein(e.target.value)}
+    >
+      {VEREINE.map((x) => (
+        <option key={x.key} value={x.key}>
+          {x.name}
+        </option>
+      ))}
+    </select>
+  );
   if (!grid || !level || !lv || !water) {
-    return <section className="map-card status">Lade Overhaken-Karte …</section>;
+    return (
+      <section className="map-card">
+        {picker}
+        <p className="status">
+          {failed ? "Karte konnte nicht geladen werden." : "Lade Karte …"}
+        </p>
+      </section>
+    );
   }
 
   const a = grid.a;
@@ -805,10 +848,16 @@ export default function OverhakenMap({
 
   return (
     <section className="map-card">
+      {picker}
+      {failed && (
+        <p className="map-note" role="alert">
+          Karte „{failed.short}“ konnte nicht geladen werden.
+        </p>
+      )}
       <div className="map-head">
         <div>
           <h2>
-            Overhaken zum gewählten Zeitpunkt{" "}
+            {grid.verein.short} zum gewählten Zeitpunkt{" "}
             <InfoMenu className="map-info" explainer={EXPLAINERS.ueberflutung} />
           </h2>
           <p className="map-when">
@@ -911,7 +960,7 @@ export default function OverhakenMap({
                   style={d == null ? undefined : { fill: css(depthRgb(d + 60)) }}
                 >
                   <title>
-                    {`${!b.parzelle ? `Gebäude ${b.nr}` : /^\d/.test(b.parzelle) ? `Parzelle ${b.parzelle}` : b.parzelle}` +
+                    {`${!b.parzelle ? `Gebäude ${b.nr}` : /^\d/.test(b.parzelle) ? `${grid.verein.osm ? "Hütte" : "Parzelle"} ${b.parzelle}` : b.parzelle}` +
                       `${b.address ? ` (${b.address})` : ""}\n` +
                       `Boden ${b.base_m.toFixed(2)} m NHN\n` +
                       (d == null
@@ -999,6 +1048,11 @@ export default function OverhakenMap({
           </div>
         )}
       </div>
+      {grid.verein.approx && (
+        <p className="map-note">
+          Vereinsgrenze ungefähr, nicht vom Verein bestätigt.
+        </p>
+      )}
       <div className="map-foot">
         <span className="map-ramp" aria-hidden="true">
           {[0, 50, 100, 150, 200, 250].map((c) => (
@@ -1059,6 +1113,15 @@ export default function OverhakenMap({
               <a href="https://www.govdata.de/dl-de/zero-2-0" target="_blank" rel="noreferrer">
                 dl-de/zero-2.0
               </a>
+            </>
+          )}
+          {grid.verein.osm && (
+            <>
+              ; Hüttennummern ©{" "}
+              <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
+                OpenStreetMap-Mitwirkende
+              </a>
+              , ODbL
             </>
           )}
           .

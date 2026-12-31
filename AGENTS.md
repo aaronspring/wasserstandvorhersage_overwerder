@@ -28,13 +28,13 @@ wasserstand_overwerder/
   webexport.py    baut data.json fuer die Web-App (netzfrei, build_payload)
   inundation.py   DGM1 (LGV) laden, Ueberlaufhoehe + Fliessweg je Rasterzelle
   buildings.py    LoD2-Gebaeude (LGV): Grundriss, Bodenhoehe, Hausnr., Ueberlaufhoehe
-  inundation_web.py Gelaende-Asset (web/public/overhaken.json) fuer die Web-Karte
+  inundation_web.py Gelaende-Asset (web/public/<verein>.json) fuer die Web-Karte
 calibrate.py      CLI: fittet tau/Gewichte/Offset gegen Pegel Over -> params.json
 forecast.py       CLI: erzeugt out/overwerder_forecast.{csv,png}; --explore
 analyse_sturmfluten.py CLI: Sturmflut-EDA (Haeufigkeit/Saison/Trend) -> docs/sturmflut_*.png
 export_web.py     CLI: erzeugt web/public/data.json (BSH + PEGELONLINE) fuers Frontend
 alert_issues.py   CLI: liest data.json, legt/aktualisiert Ueberflutungs-Issues (GitHub)
-inundation.py     CLI: Gelaende-Asset der Overhaken-Karte -> web/public/overhaken.json
+inundation.py     CLI: Gelaende-Asset je Verein -> web/public/<verein>.json
 update_recent_surges.py CLI: letzte 5 Sturmfluten -> docs/LETZTE_STURMFLUTEN.md + surge_events.json
 .claude/skills/update-sturmfluten/  Skill: Top 10 und letzte 5 nach einer Sturmflut aktualisieren
 build_history.py  CLI: voller Backfill des jaehrl. Parquet-Archivs (einmalig)
@@ -252,7 +252,14 @@ cd web && npm run dev                    # Frontend lokal (data.json vorher erze
   kf ~13,4 cm/h, im Asset unter `soil`) aus dem statischen, eingecheckten
   `web/public/overhaken.json` (2-m-Raster, Over-PNP -5,098 m) und
   `overhaken_dop.jpg`. Nach Aenderung von `config.INUNDATION_*`, `SOIL_*`,
-  `OVERHAKEN_BBOX` oder `DOP_*` mit `inundation.py` neu erzeugen.
+  `OVERHAKEN_BBOX`, `VEREINE` oder `DOP_*` mit `inundation.py` neu erzeugen.
+- **Vereine der Karte:** `config.VEREINE` (Ausschnitt, Umriss, Beschriftung) und
+  `web/src/vereine.ts` (Namen) haben dieselben Schluessel in derselben
+  Reihenfolge (Test prueft das); der Schluessel ist Dateiname des Assets und
+  URL-Parameter (`?verein=fwv-vorwaerts`, kombinierbar mit `#flut=...`). Standard
+  ist Overhaken, ohne Parameter. Die Umrisse der anderen Vereine sind geschaetzt.
+  Huettennummern dort aus OSM (`osm_huettennummern.json`, ODbL): ALKIS-Kennung ->
+  Nummer, einmalig zugeordnet und von Hand pflegbar; AWV 09 hat in OSM keine.
 - Sprache: Doku/CLI-Ausgaben auf Deutsch, Bezeichner im Code auf Englisch.
 
 ## Tests vor dem Commit

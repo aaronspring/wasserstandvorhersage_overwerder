@@ -297,6 +297,138 @@ INUNDATION_MAP_LABELS = (
     ("Overhaken", 573420.0, 5921440.0),
     ("Hauptdeich", 573660.0, 5921330.0),
 )
+
+
+def _umriss(*xy: tuple[int, int]) -> tuple[tuple[float, float], ...]:
+    """Umriss in m relativ zu 573000/5920000 -> EPSG:25832."""
+    return tuple((573000.0 + x, 5920000.0 + y) for x, y in xy)
+
+
+# Auswaehlbare Vereine der Web-Karte: Schluessel = Dateiname des Assets
+# (``<key>.json``, ``<key>_dop.jpg``) und URL (?verein=<key>); Namen in
+# ``web/src/vereine.ts``. Alle Ausschnitte sind gleich gross (540 x 420 m),
+# damit das Layout beim Wechsel steht. Umrisse ausser Overhaken sind von Hand
+# nach Luftbild, OSM-Huettennummern und Vereins-Webseiten gezogen, keine
+# amtlichen Grenzen (Issue #91).
+VEREINE = {
+    "overhaken": {
+        "view": INUNDATION_VIEW,
+        "area": (
+            (OVERHAKEN_BBOX[0], OVERHAKEN_BBOX[1]),
+            (OVERHAKEN_BBOX[2], OVERHAKEN_BBOX[1]),
+            (OVERHAKEN_BBOX[2], OVERHAKEN_BBOX[3]),
+            (OVERHAKEN_BBOX[0], OVERHAKEN_BBOX[3]),
+        ),
+        "labels": INUNDATION_MAP_LABELS,
+    },
+    "sport-freizeit-overhaken": {
+        "view": (573260.0, 5921020.0, 573800.0, 5921440.0),
+        "area": _umriss(
+            (478, 1420),
+            (560, 1355),
+            (585, 1343),
+            (668, 1280),
+            (703, 1240),
+            (705, 1060),
+            (690, 1040),
+            (640, 1050),
+            (610, 1070),
+            (558, 1150),
+            (555, 1185),
+            (562, 1200),
+            (545, 1210),
+            (566, 1240),
+            (560, 1262),
+            (548, 1282),
+            (530, 1300),
+            (486, 1372),
+        ),
+        "labels": (
+            ("Priel", 573400.0, 5921190.0),
+            ("Hauptdeich", 573690.0, 5921310.0),
+        ),
+    },
+    "strandvereinigung": {
+        "view": (573160.0, 5920740.0, 573700.0, 5921160.0),
+        "area": _umriss(
+            (357, 1090),
+            (434, 1137),
+            (520, 1060),
+            (520, 1045),
+            (570, 1005),
+            (603, 960),
+            (603, 890),
+            (585, 866),
+            (575, 858),
+            (577, 846),
+            (575, 833),
+            (563, 815),
+            (559, 803),
+            (552, 793),
+            (536, 768),
+            (520, 766),
+            (467, 865),
+            (450, 940),
+        ),
+        "labels": (
+            ("Elbe", 573280.0, 5920900.0),
+            ("Priel", 573560.0, 5921090.0),
+        ),
+    },
+    "fwv-vorwaerts": {
+        "view": (573340.0, 5920580.0, 573880.0, 5921000.0),
+        "area": _umriss(
+            (603, 960),
+            (690, 960),
+            (712, 900),
+            (712, 850),
+            (706, 800),
+            (706, 740),
+            (706, 640),
+            (650, 618),
+            (530, 752),
+            (536, 768),
+            (552, 793),
+            (559, 803),
+            (563, 815),
+            (575, 833),
+            (577, 846),
+            (575, 858),
+            (585, 866),
+            (603, 890),
+        ),
+        "labels": (
+            ("Elbe", 573440.0, 5920700.0),
+            ("Sportplatz", 573618.0, 5920862.0),
+        ),
+    },
+    "awv-09": {
+        "view": (573580.0, 5920465.0, 574120.0, 5920885.0),
+        "area": _umriss(
+            (712, 900),
+            (775, 866),
+            (794, 872),
+            (841, 820),
+            (922, 763),
+            (1048, 545),
+            (980, 495),
+            (924, 462),
+            (867, 510),
+            (890, 543),
+            (788, 654),
+            (733, 683),
+            (706, 640),
+            (706, 740),
+            (706, 800),
+            (712, 850),
+        ),
+        "labels": (
+            ("Elbe", 573660.0, 5920520.0),
+            ("Hauptdeich", 574010.0, 5920700.0),
+        ),
+    },
+}
+
 # Versickerung von Stauwasser aus Senken nach der Flut, m/h (0 = bleibt bis zur
 # Ueberlaufhoehe stehen). 1 cm/h: Boden gesaettigt, Grundwasser hoch; vor Ort
 # stehen nach 12 h meist noch 10-20 cm (Beobachtung, Senken im Median 26 cm).

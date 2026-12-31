@@ -15,6 +15,7 @@ bleibt fuer den Abgleich erhalten.
 
 from __future__ import annotations
 
+import json
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -34,6 +35,10 @@ FUNCTION = {
     "31001_1310": "Freizeitgebaeude",
     "31001_1313": "Gartenhaus",
 }
+
+# Huettennummern aus OpenStreetMap (Tags ref/addr:housenumber, Stand 2026-12-31,
+# ODbL), einmalig ueber die Grundrisse den LoD2-Gebaeuden zugeordnet.
+OSM_NUMBERS = Path(__file__).with_name("osm_huettennummern.json")
 
 
 def fetch_lod2(bbox, out_dir: str | Path, url: str = LOD2_URL) -> list[Path]:
@@ -102,11 +107,17 @@ def label_parzellen(df: pd.DataFrame, parzellen: dict[str, str]) -> pd.DataFrame
     return out.assign(parzelle=out["alkis_id"].map(parzellen))
 
 
-def select(df: pd.DataFrame, bbox) -> pd.DataFrame:
-    """Gebaeude, deren Schwerpunkt in ``bbox`` liegt."""
-    xmin, ymin, xmax, ymax = bbox
-    m = df["x"].between(xmin, xmax) & df["y"].between(ymin, ymax)
+def select(df: pd.DataFrame, area) -> pd.DataFrame:
+    """Gebaeude, deren Schwerpunkt im Umriss ``area`` (Ecken x, y) liegt."""
+    from matplotlib.path import Path as MplPath
+
+    m = MplPath(np.asarray(area)).contains_points(df[["x", "y"]].to_numpy())
     return df[m].reset_index(drop=True)
+
+
+def osm_numbers() -> dict[str, str]:
+    """ALKIS-Kennung -> Huettennummer aus OpenStreetMap (ODbL)."""
+    return json.loads(OSM_NUMBERS.read_text())["nummern"]
 
 
 def footprint_cells(terrain: Terrain, footprint: np.ndarray) -> tuple:

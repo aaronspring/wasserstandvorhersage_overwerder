@@ -270,14 +270,36 @@ nach der Wassertiefe über der Bodenhöhe ein.
   Versickerung, Bodenparameter `soil`) und `web/public/overhaken_dop.jpg`. Beide sind eingecheckt, der
   Deploy braucht kein Python dafür.
 
+### Weitere Vereine
+
+Über der Karte lässt sich der Verein wählen, Standard ist Overhaken. Jeder
+Verein hat ein eigenes Asset (`<key>.json`, `<key>_dop.jpg`), das erst bei
+Auswahl lädt, und einen direkten Link:
+
+| Verein | Link | Gebäude | mit Nummer |
+|---|---|---|---|
+| Freizeit-, Sport- und Gartenverein Overhaken | ohne Parameter | 37 | 37 |
+| Sport- und Freizeitverein Overhaken | `?verein=sport-freizeit-overhaken` | 57 | 49 |
+| Strandvereinigung Overwärder | `?verein=strandvereinigung` | 131 | 127 |
+| FWV Vorwärts | `?verein=fwv-vorwaerts` | 120 | 114 |
+| AWV 09 | `?verein=awv-09` | 150 | 0 |
+
+Der Link lässt sich mit einer Flut kombinieren:
+`?verein=awv-09#flut=2013-xaver`. Außer bei Overhaken sind die Umrisse
+(`config.VEREINE`) nach Luftbild, OSM-Hüttennummern und Vereins-Webseiten
+geschätzt, und alle LoD2-Gebäude darin sind gezeigt, auch Schuppen und
+Vereinshäuser. Die Hüttennummern stammen aus OpenStreetMap
+(© OpenStreetMap-Mitwirkende, ODbL) und sind über die Lage den
+LoD2-Gebäuden zugeordnet (`osm_huettennummern.json`).
+
 ## Asset erzeugen
 
 Nur nötig, wenn sich Ausschnitt oder Parameter in `config.py` ändern
-(`INUNDATION_*`, `SOIL_*`, `OVERHAKEN_BBOX`, `DOP_*`):
+(`INUNDATION_*`, `SOIL_*`, `OVERHAKEN_BBOX`, `VEREINE`, `DOP_*`):
 
 ```bash
 uv sync --extra gelaende
-uv run python inundation.py            # ~35 s, erster Lauf lädt ~35 MB Kacheln
+uv run python inundation.py            # einige Minuten, erster Lauf lädt ~35 MB Kacheln
 uv run python inundation.py --no-photo # ohne Luftbild-Download
 ```
 
