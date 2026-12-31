@@ -15,6 +15,8 @@ Strings, Vorhersagefeld `automated_curve_forecast` nur in der Zukunft,
 import os
 import sys
 
+import pytest
+
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from wasserstand_overwerder.bsh import BSHClient
@@ -108,6 +110,18 @@ def test_astronomical_uses_only_tidal_prediction():
     s = _mock_client().forecast("zollenspieker", astronomical=True)
     assert len(s) == 36
     assert set(s.values) == {500.0}
+
+
+def test_astronomical_missing_raises_instead_of_using_forecast():
+    c = _mock_client()
+    points = [{k: v for k, v in p.items() if k != "tidal_prediction"} for p in _curve()]
+    c._parse_embedded, parse = (
+        lambda items, astronomical=False: parse(points, astronomical),
+        c._parse_embedded,
+    )
+    with pytest.raises(RuntimeError):
+        c.forecast("zollenspieker", astronomical=True)
+    assert len(c.forecast("zollenspieker")) == 36
 
 
 def test_forecast_uses_dense_curve_not_extremes():

@@ -79,13 +79,17 @@ class BSHClient:
     def __init__(self, base: str = BSH_BASE):
         self.base = base.rstrip("/")
         self.session = requests.Session()
+        self._cache: dict[tuple, dict] = {}  # ~6 MB je Abruf, mehrfach gelesen
         self.session.headers["User-Agent"] = USER_AGENT
 
     def _get_json(self, url: str, **params) -> dict:
         params.setdefault("f", "json")
-        r = self.session.get(url, params=params, timeout=HTTP_TIMEOUT)
-        r.raise_for_status()
-        return r.json()
+        key = (url, *sorted(params.items()))
+        if key not in self._cache:
+            r = self.session.get(url, params=params, timeout=HTTP_TIMEOUT)
+            r.raise_for_status()
+            self._cache[key] = r.json()
+        return self._cache[key]
 
     # -- Discovery -----------------------------------------------------------
 

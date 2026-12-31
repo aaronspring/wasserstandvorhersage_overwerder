@@ -103,9 +103,11 @@ def main() -> None:
     if astro_up is not None and astro_down is not None:
         astro = model.interpolate(astro_up, astro_down, params)
     if args.bias_correct:
+        corrected, info = model.correct_bias(target, params, obs)
         if astro is not None:
-            astro, _ = model.correct_bias(astro, params, obs, reference=target)
-        target, info = model.correct_bias(target, params, obs)
+            # Gleiche Korrektur je Zeitpunkt, sonst verfaelscht sie den Abstand.
+            astro = astro + (corrected - target)
+        target = corrected
         print(info)
     payload = webexport.build_payload(
         target=target,

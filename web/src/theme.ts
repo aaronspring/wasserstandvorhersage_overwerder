@@ -8,6 +8,7 @@ export interface Colors {
   axis: string;
   overwerder: string;
   over: string;
+  astro: string;
   gray: string;
   now: string;
   forecast: string;
@@ -29,6 +30,7 @@ const LIGHT: Colors = {
   axis: "#c3c2b7",
   overwerder: "#2a78d6",
   over: "#0b0b0b",
+  astro: "#12876a",
   gray: "#898781",
   now: "#eb6834",
   forecast: "#52514e",
@@ -47,6 +49,7 @@ const DARK: Colors = {
   axis: "#383835",
   overwerder: "#3987e5",
   over: "#ffffff",
+  astro: "#35b996",
   gray: "#b0aea6",
   now: "#d95926",
   forecast: "#c3c2b7",

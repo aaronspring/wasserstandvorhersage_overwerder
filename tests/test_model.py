@@ -239,9 +239,6 @@ def test_correct_bias_fallbacks():
     assert "Rueckfall" in info
     assert part.attrs["bias_hw_cm"] == part.attrs["bias_lw_cm"]
     pd.testing.assert_series_equal(part, est - recent_bias_cm(est, obs))
-    # astronomische Tide: Windstau (hier 40 cm) bleibt als Abstand erhalten
-    astro, _ = correct_bias(est - 40, params, {"over": obs}, reference=est)
-    pd.testing.assert_series_equal(astro, part - 40)
     # zu kurze oder keine Messung: unveraendert
     short = {k: s[s.index[-1] - pd.Timedelta(hours=4) :] for k, s in full.items()}
     for few in (short, {}):

@@ -328,7 +328,7 @@ export default function App() {
           {data && (
             <details className="chart-foot foot-details">
               <summary>Details</summary>
-              Legende antippen blendet Linien aus · „Top-10 Sturmfluten" zeigt die
+              Legende antippen blendet Linien ein und aus (z. B. die astronomische Tide) · „Top-10 Sturmfluten" zeigt die
               historischen Scheitel, „Sturmflut-Stufen" die BSH-Klassen · ins Diagramm
               tippen zeigt die Werte je Linie · ziehen zoomt hinein · Übersichtsleiste
               unten verschieben/aufziehen oder „Ganzer Zeitraum" zeigt die volle

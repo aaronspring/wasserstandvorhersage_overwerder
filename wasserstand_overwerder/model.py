@@ -280,10 +280,7 @@ def tide_bias(
 
 
 def correct_bias(
-    target: pd.Series,
-    params: Params,
-    obs: dict[str, pd.Series],
-    reference: pd.Series | None = None,
+    target: pd.Series, params: Params, obs: dict[str, pd.Series]
 ) -> tuple[pd.Series, str]:
     """Vorhersage mit den juengsten Messungen korrigieren: (Kurve, Logtext).
 
@@ -291,10 +288,6 @@ def correct_bias(
     sie nicht fuer den Tide-Bias, gilt das Mittel einer Tideperiode, sonst bleibt
     die Vorhersage unveraendert. Der abgezogene Bias steht fuers Archiv in
     ``attrs`` (``bias_hw_cm``, ``bias_lw_cm``; beim Mittel gleich).
-
-    reference: Kurve fuer das Rueckfall-Mittel (Default ``target``). Fuer die
-    astronomische Tide die Vorhersage angeben, sonst wird der Windstau als
-    Modellfehler herausgerechnet.
     """
     if "over" not in obs:
         return target, "Bias-Korrektur uebersprungen: keine Messung am Pegel Over"
@@ -307,7 +300,7 @@ def correct_bias(
                 f"Bias-Korrektur: Hochwasser {bias.hw_cm:+.1f} cm, Niedrigwasser "
                 f"{bias.lw_cm:+.1f} cm (Modell - Messung, letzte {BIAS_TIDES} Tiden)"
             )
-    mean = recent_bias_cm(target if reference is None else reference, obs["over"])
+    mean = recent_bias_cm(target, obs["over"])
     if np.isnan(mean):
         return target, "Bias-Korrektur uebersprungen: zu wenig Messungen"
     out = target - mean
