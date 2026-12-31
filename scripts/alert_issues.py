@@ -17,8 +17,8 @@ gleicht sie mit den Alarm-Issues (offen und kürzlich geschlossen) ab:
 Läuft im Deploy-Workflow direkt nach ``export_web.py``. Ohne ``--dry-run`` wird
 ``GITHUB_TOKEN`` (und ``GITHUB_REPOSITORY``) aus der Umgebung benötigt.
 
-    python alert_issues.py --data web/public/data.json
-    python alert_issues.py --data web/public/data.json --dry-run
+    python scripts/alert_issues.py --data web/public/data.json
+    python scripts/alert_issues.py --data web/public/data.json --dry-run
 """
 
 from __future__ import annotations

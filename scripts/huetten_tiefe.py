@@ -5,9 +5,9 @@ Liest nur das eingecheckte Asset ``web/public/overhaken.json`` (LoD2-Gebaeude,
 Bodenhoehe ``base_m``, Ueberlaufhoehe ``spill_m``), braucht also kein Netz.
 Wasserstaende in cm ueber PNP am Pegel Over.
 
-    uv run python huetten_tiefe.py                  # Gelaende-Marke + BSH-Stufen
-    uv run python huetten_tiefe.py 888 930 --csv out/huetten.csv
-    uv run python huetten_tiefe.py 930 --fussboden fussboden.csv
+    uv run python scripts/huetten_tiefe.py               # Gelaende-Marke + BSH-Stufen
+    uv run python scripts/huetten_tiefe.py 888 930 --csv out/huetten.csv
+    uv run python scripts/huetten_tiefe.py 930 --fussboden fussboden.csv
 
 ``--fussboden``: CSV mit ``parzelle,fussboden_cm`` = Hoehe des Fussbodens ueber
 dem Boden an der Huette (selbst gemessen). Dann steht je Huette zusaetzlich, wie
@@ -26,7 +26,7 @@ import pandas as pd
 
 from wasserstand_overwerder import config
 
-ASSET = Path(__file__).parent / "web/public/overhaken.json"
+ASSET = Path(__file__).parents[1] / "web/public/overhaken.json"
 
 
 def load_huts(path: str | Path = ASSET) -> tuple[pd.DataFrame, float]:

@@ -1,5 +1,6 @@
 # Wasserstandsvorhersage Overwerder
 
+[![CI](https://github.com/aaronspring/wasserstandvorhersage_overwerder/actions/workflows/ci.yml/badge.svg)](https://github.com/aaronspring/wasserstandvorhersage_overwerder/actions/workflows/ci.yml)
 [![Deploy](https://github.com/aaronspring/wasserstandvorhersage_overwerder/actions/workflows/deploy.yml/badge.svg)](https://github.com/aaronspring/wasserstandvorhersage_overwerder/actions/workflows/deploy.yml)
 [![Pegel-Archiv → Hugging Face](https://github.com/aaronspring/wasserstandvorhersage_overwerder/actions/workflows/history.yml/badge.svg)](https://github.com/aaronspring/wasserstandvorhersage_overwerder/actions/workflows/history.yml)
 
@@ -8,6 +9,16 @@ Overwerder, Tideelbe bei Elbe-km ≈ 605,3) aus den **BSH-Wasserstandsvorhersage
 der Pegel **Zollenspieker** (km 598,3) und **Hamburg St. Pauli / Fischmarkt**
 (km 623,1) — kalibriert an Beobachtungen des Messpegels **Over** (PEGELONLINE),
 der direkt gegenüber liegt.
+
+*English: Water level forecast for Overwerder, a settlement on the tidal Elbe near
+Hamburg. It interpolates the official BSH forecasts of two neighbouring gauges,
+calibrates against the gauge Over, and shows the result with a flood map in a web app.
+Documentation is in German.*
+
+> **Ohne Gewähr, keine amtliche Sturmflutwarnung.** Privates Hobbyprojekt. Bei
+> Sturmfluten ist das Modell nur eingeschränkt gültig ([Vorbehalte](docs/CAVEAT.md)).
+> Maßgeblich sind die amtlichen Vorhersagen und Warnungen, z. B. des
+> [BSH](https://wasserstand.bsh.de).
 
 Plan und Methodik: [PLAN_MWP.md](PLAN_MWP.md)
 
@@ -49,9 +60,9 @@ BSH-/PEGELONLINE-Daten, baut das Frontend und deployt nach Pages. Lokal erzeugt
 
 ```bash
 # data.json einmal erzeugen (fuer lokalen Dev, kein Netz):
-uv run python export_web.py --demo --out web/public
+uv run python scripts/export_web.py --demo --out web/public
 # ... oder mit echten Daten (braucht Netz):
-uv run python export_web.py --out web/public
+uv run python scripts/export_web.py --out web/public
 
 cd web && npm install && npm run dev   # Dev-Server
 npm run build                          # Typecheck + Produktions-Build nach web/dist/
@@ -70,15 +81,15 @@ Umgebung (`pyproject.toml` + `uv.lock`).
 uv sync                       # Abhängigkeiten installieren (+ .venv anlegen)
 
 # Parameter (Tide-Laufzeit, Gewichte, Offset) an Pegel Over kalibrieren:
-uv run python calibrate.py --days 30 --out params.json
+uv run python scripts/calibrate.py --days 30 --out params.json
 
 # Vorhersage erzeugen (CSV + Plot in out/):
-uv run python forecast.py --params params.json --out out/ --bias-correct
+uv run python scripts/forecast.py --params params.json --out out/ --bias-correct
 ```
 
-Ohne `uv` funktioniert auch `pip install -e .` und dann `python forecast.py`.
+Ohne `uv` funktioniert auch `pip install -e .` und dann `python scripts/forecast.py`.
 Ohne `params.json` rechnet `forecast.py` mit entfernungsgewichteten Defaults.
-Falls sich die BSH-API-Struktur ändert: `uv run python forecast.py --explore`.
+Falls sich die BSH-API-Struktur ändert: `uv run python scripts/forecast.py --explore`.
 
 ## Tests & Lint
 
@@ -93,3 +104,13 @@ uv run ruff format .          # Formatierung
 - [BSH Wasserstandsvorhersage](https://wasserstand.bsh.de) /
   [OGC-API](https://gdi.bsh.de/ldproxy/rest/services/WaterLevelForecast) (CC BY 4.0)
 - [PEGELONLINE](https://www.pegelonline.wsv.de) (WSV, Beobachtungen der letzten 31 Tage)
+- Gelände (DGM1), Gebäude (LoD2), Luftbild (DOP) und Bodenprofil: © Freie und Hansestadt
+  Hamburg, Landesbetrieb Geoinformation und Vermessung (LGV),
+  [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0), für die Karte bearbeitet
+- Flussbett: DGM-W 2022 (WSV, [kuestendaten.de](https://www.kuestendaten.de)),
+  [dl-de/zero-2-0](https://www.govdata.de/dl-de/zero-2-0)
+- Hüttennummern: © [OpenStreetMap](https://www.openstreetmap.org/copyright)-Mitwirkende, ODbL
+
+## Lizenz
+
+Code: [MIT](LICENSE). Für die Daten gelten die Lizenzen der jeweiligen Quellen.

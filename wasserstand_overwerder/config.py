@@ -73,7 +73,7 @@ BSH_STATION_PATTERNS = {
 BSH_RUN_TIME_KEYS = ("forecast_timestamp",)
 # Falls die BSH-Vorhersage nicht in cm ueber PNP kommt: hier Offset in cm
 # eintragen (wert_cm_pnp = wert_roh_cm + datum_offset_cm). Mit
-# `python forecast.py --explore` Rohdaten inspizieren.
+# `python scripts/forecast.py --explore` Rohdaten inspizieren.
 BSH_DATUM_OFFSET_CM = {
     "zollenspieker": 0.0,
     "st_pauli": 0.0,

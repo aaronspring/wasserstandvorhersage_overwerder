@@ -5,8 +5,8 @@ Overwerder wird am Pegel Over geprueft, die beiden BSH-Kurven an ihrem eigenen
 Pegel; so trennt sich der BSH-Fehler vom Fehler der Interpolation. Aeltere
 Messungen kommen aus den Hugging-Face-Archiven, die letzten 31 Tage aus PEGELONLINE.
 
-    uv run --extra hf python verify_forecast.py             # ganzes Archiv
-    uv run --extra hf python verify_forecast.py --monthly   # Verlauf je Monat
+    uv run --extra hf python scripts/verify_forecast.py             # ganzes Archiv
+    uv run --extra hf python scripts/verify_forecast.py --monthly   # Verlauf je Monat
 """
 
 import argparse

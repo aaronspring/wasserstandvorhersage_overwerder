@@ -10,7 +10,7 @@ die Wassertiefe fuer jeden Zeitpunkt selbst; noetig ist ein neuer Lauf nur, wenn
 sich Ausschnitt oder Parameter in ``config.py`` aendern.
 
     uv sync --extra gelaende
-    uv run python inundation.py
+    uv run python scripts/inundation.py
 """
 
 import argparse

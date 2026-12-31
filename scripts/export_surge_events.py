@@ -6,7 +6,7 @@ Die Web-Karte animiert damit ein Ereignis (Scheitel -12 h ... +12 h), wenn man
 im Chart auf dessen Top-10- oder Schwellen-Linie klickt.
 
     uv sync --extra hf
-    uv run python export_surge_events.py
+    uv run python scripts/export_surge_events.py
 """
 
 from __future__ import annotations

@@ -185,9 +185,9 @@ regelmäßiges, meist mildes Ereignis; die seltenen Sturmfluten sind die Ausnahm
 
 ```bash
 uv sync --extra hf
-uv run python analyse_sturmfluten.py            # Kennzahlen + docs/sturmflut_*.png
-uv run python analyse_sturmfluten.py --no-figures
-uv run python analyse_sturmfluten.py --data pfad/zu/over.parquet   # offline
+uv run python scripts/analyse_sturmfluten.py            # Kennzahlen + docs/sturmflut_*.png
+uv run python scripts/analyse_sturmfluten.py --no-figures
+uv run python scripts/analyse_sturmfluten.py --data pfad/zu/over.parquet   # offline
 ```
 
 ## Vorbehalte

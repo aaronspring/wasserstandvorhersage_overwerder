@@ -5,8 +5,8 @@ Holt die BSH-Vorhersagen (Zollenspieker, St. Pauli), interpoliert sie auf
 Overwerder, laedt die Messung am Pegel Over (PEGELONLINE) samt Kennwerten
 (MHW/MNW) und schreibt alles als data.json in das Frontend.
 
-    python export_web.py --out web/public
-    python export_web.py --params params.json --out web/public --hours-back 36
+    python scripts/export_web.py --out web/public
+    python scripts/export_web.py --params params.json --out web/public --hours-back 36
 """
 
 import argparse

@@ -6,7 +6,7 @@
 // die gemessene Ganglinie desselben Ereignisses mit Linie beim Kartenzeitpunkt. Einmalig bzw. bei Design-Aenderung
 // ausfuehren, das Ergebnis ist eingecheckt:
 //
-//   uv run python export_web.py --demo --out web/public
+//   uv run python scripts/export_web.py --demo --out web/public
 //   cd web && npm run build && npx vite preview --port 4173 &
 //   node scripts/og-image.mjs            # braucht Playwright + Chromium
 import { readFileSync, writeFileSync } from "node:fs";

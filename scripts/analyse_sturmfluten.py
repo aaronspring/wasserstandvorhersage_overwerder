@@ -23,7 +23,7 @@ Braucht Netz (Hugging Face); mit ``--data PFAD`` laesst sich eine lokale
 Parquet-Datei (Spalten ``time``, ``w_cm_pnp``) statt des HF-Datasets verwenden.
 
     uv sync --extra hf
-    uv run python analyse_sturmfluten.py            # -> docs/sturmflut_*.png
+    uv run python scripts/analyse_sturmfluten.py            # -> docs/sturmflut_*.png
 """
 
 from __future__ import annotations

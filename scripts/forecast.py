@@ -5,8 +5,8 @@ Holt die BSH-Kurvenvorhersagen fuer Zollenspieker und Hamburg St. Pauli
 (Fischmarkt) und interpoliert sie zeitversetzt-gewichtet auf Overwerder.
 Optional wird der aktuelle Modellfehler am Messpegel Over abgezogen.
 
-    python forecast.py --params params.json --out out/ --bias-correct
-    python forecast.py --explore     # BSH-API-Struktur inspizieren
+    python scripts/forecast.py --params params.json --out out/ --bias-correct
+    python scripts/forecast.py --explore     # BSH-API-Struktur inspizieren
 """
 
 import argparse
