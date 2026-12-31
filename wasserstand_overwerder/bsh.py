@@ -29,6 +29,7 @@ import requests
 from .config import (
     BSH_BASE,
     BSH_DATUM_OFFSET_CM,
+    BSH_RUN_TIME_KEYS,
     BSH_STATION_PATTERNS,
     HTTP_TIMEOUT,
     PLAUSIBLE_CM_PNP,
@@ -235,7 +236,10 @@ class BSHClient:
     # -- Vorhersage ----------------------------------------------------------
 
     def forecast(self, station_key: str) -> pd.Series:
-        """Kurvenvorhersage einer Station als Serie (cm ueber PNP, UTC-Index)."""
+        """Kurvenvorhersage einer Station als Serie (cm ueber PNP, UTC-Index).
+
+        ``attrs["bsh_run_at"]``: Zeitstempel der BSH-Vorhersage (ISO, UTC) oder None.
+        """
         patterns = BSH_STATION_PATTERNS[station_key]
         errors: list[str] = []
         for cid in self._forecast_collections():
@@ -246,12 +250,22 @@ class BSHClient:
                 continue
             if series is not None and len(series) >= 8:
                 series.name = station_key
-                return self._to_cm_pnp(series, station_key)
+                out = self._to_cm_pnp(series, station_key)
+                out.attrs["bsh_run_at"] = series.attrs.get("bsh_run_at")
+                return out
         raise RuntimeError(
             f"Keine BSH-Vorhersage fuer '{station_key}' gefunden. "
             f"Bitte `python forecast.py --explore` ausfuehren und "
             f"config.py anpassen. Fehler: {errors}"
         )
+
+    @classmethod
+    def _run_time(cls, props: dict) -> str | None:
+        """Zeitstempel der BSH-Vorhersage als ISO-UTC, None wenn er fehlt."""
+        for key in BSH_RUN_TIME_KEYS:
+            if props.get(key) and cls._is_time(props[key]):
+                return pd.to_datetime(props[key], utc=True).isoformat()
+        return None
 
     def _forecast_from_collection(
         self, cid: str, patterns: tuple[str, ...]
@@ -290,6 +304,7 @@ class BSHClient:
                 if self._matches_station(p, patterns):
                     series = self._parse_embedded(p.get(key, []))
                     if series is not None:
+                        series.attrs["bsh_run_at"] = self._run_time(p)
                         return series
             return None
 

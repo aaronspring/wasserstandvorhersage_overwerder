@@ -286,21 +286,26 @@ def correct_bias(
 
     obs: vorhandene Messungen je Pegel (over, zollenspieker, st_pauli). Reichen
     sie nicht fuer den Tide-Bias, gilt das Mittel einer Tideperiode, sonst bleibt
-    die Vorhersage unveraendert.
+    die Vorhersage unveraendert. Der abgezogene Bias steht fuers Archiv in
+    ``attrs`` (``bias_hw_cm``, ``bias_lw_cm``; beim Mittel gleich).
     """
     if "over" not in obs:
         return target, "Bias-Korrektur uebersprungen: keine Messung am Pegel Over"
     if {"zollenspieker", "st_pauli"} <= obs.keys():
         bias = tide_bias(obs["zollenspieker"], obs["st_pauli"], obs["over"], params)
         if bias is not None:
-            return bias.apply(target), (
+            out = bias.apply(target)
+            out.attrs.update(bias_hw_cm=bias.hw_cm, bias_lw_cm=bias.lw_cm)
+            return out, (
                 f"Bias-Korrektur: Hochwasser {bias.hw_cm:+.1f} cm, Niedrigwasser "
                 f"{bias.lw_cm:+.1f} cm (Modell - Messung, letzte {BIAS_TIDES} Tiden)"
             )
     mean = recent_bias_cm(target, obs["over"])
     if np.isnan(mean):
         return target, "Bias-Korrektur uebersprungen: zu wenig Messungen"
-    return target - mean, (
+    out = target - mean
+    out.attrs.update(bias_hw_cm=mean, bias_lw_cm=mean)
+    return out, (
         f"Bias-Korrektur (Rueckfall): {mean:+.1f} cm "
         f"(Modell - Messung, letzte {BIAS_WINDOW_H:g} h)"
     )

@@ -231,10 +231,13 @@ def test_tide_bias_ignores_peak_next_to_gap():
 def test_correct_bias_fallbacks():
     up, down, obs, params, est = biased_scenario()
     full = {"over": obs, "zollenspieker": up, "st_pauli": down}
-    assert "Hochwasser" in correct_bias(est, params, full)[1]
+    out, info = correct_bias(est, params, full)
+    assert "Hochwasser" in info
+    assert out.attrs["bias_hw_cm"] != out.attrs["bias_lw_cm"]
     # ohne St. Pauli: Mittel einer Tideperiode wie frueher
     part, info = correct_bias(est, params, {"over": obs, "zollenspieker": up})
     assert "Rueckfall" in info
+    assert part.attrs["bias_hw_cm"] == part.attrs["bias_lw_cm"]
     pd.testing.assert_series_equal(part, est - recent_bias_cm(est, obs))
     # zu kurze oder keine Messung: unveraendert
     short = {k: s[s.index[-1] - pd.Timedelta(hours=4) :] for k, s in full.items()}

@@ -11,7 +11,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from .config import GITHUB_REPO_URL, PEGELONLINE_HF_REPO
+from .config import FORECAST_HF_REPO, GITHUB_REPO_URL, PEGELONLINE_HF_REPO
 
 # Dateien, die zusaetzlich zu den year=YYYY/-Partitionen ins Repo gehoeren.
 _DATASET_CARD = "README.md"
@@ -134,3 +134,94 @@ def upload_dataset(
         commit_message=commit_message,
     )
     return f"https://huggingface.co/datasets/{repo_id}"
+
+
+def forecast_card() -> str:
+    """Dataset-Card des Vorhersage-Archivs."""
+    return f"""---
+license: cc-by-4.0
+language:
+  - de
+tags:
+  - hydrology
+  - tide
+  - elbe
+  - forecast
+pretty_name: Wasserstandsvorhersagen Overwerder (Tideelbe)
+configs:
+  - config_name: forecasts
+    data_files: "forecasts/year=*/*.parquet"
+    default: true
+  - config_name: runs
+    data_files: "runs/year=*/*.parquet"
+  - config_name: observations
+    data_files: "observations/year=*/*.parquet"
+---
+
+# Archivierte Wasserstandsvorhersagen Overwerder
+
+Nicht amtlich. Quellcode: [{GITHUB_REPO_URL}]({GITHUB_REPO_URL})
+
+Mehrmals am Tag ein Lauf mit der BSH-Kurvenvorhersage fuer `zollenspieker` und
+`st_pauli` (Quelle: BSH, CC BY 4.0) und der daraus interpolierten Vorhersage
+`overwerder`. Die Abstaende sind unregelmaessig. Zeiten in UTC, Hoehen in cm
+ueber PNP. Der Anfang der BSH-Kurven ist an die letzte Messung angeglichen.
+
+**`forecasts`**: ein Wert je Lauf, Station und 10 min
+
+| Spalte | Bedeutung |
+|--------|-----------|
+| `issued_at` | Zeitpunkt des Abrufs, Schluessel zu `runs` |
+| `time` | Vorhersagezeitpunkt |
+| `station` | `overwerder`, `zollenspieker`, `st_pauli` |
+| `w_cm_pnp` | Wasserstand, `overwerder` wie veroeffentlicht (mit Bias-Korrektur) |
+
+**`runs`**: eine Zeile je Lauf
+
+| Spalte | Bedeutung |
+|--------|-----------|
+| `issued_at` | Zeitpunkt des Abrufs |
+| `bsh_zollenspieker_at`, `bsh_st_pauli_at` | `forecast_timestamp` der BSH-Kurve |
+| `tau_minutes`, `a_up`, `a_down`, `offset_cm` | Parameter der Interpolation |
+| `bias_hw_cm`, `bias_lw_cm` | an Hoch- und Niedrigwasser abgezogener Bias |
+| `git_sha` | Stand des Codes |
+
+Zwischen den Scheiteln laeuft der Bias auf 0 aus. Beide Werte gleich: Mittel einer
+Tide, von der ganzen Kurve abgezogen. Leer: keine Korrektur.
+
+**`observations`**: Messung am Pegel St. Pauli (`time`, `station`, `w_cm_pnp`),
+Quelle: PEGELONLINE, ungepruefte Rohdaten. Over und Zollenspieker liegen im Dataset
+[{PEGELONLINE_HF_REPO}](https://huggingface.co/datasets/{PEGELONLINE_HF_REPO}).
+"""
+
+
+def upload_forecast_archive(
+    folder: str | Path, message: str, repo_id: str = FORECAST_HF_REPO
+) -> None:
+    """Archiv-Ordner eines Laufs samt Dataset-Card in einem Commit hochladen.
+
+    Legt das Dataset beim ersten Mal an; vorhandene Dateien anderer Laeufe bleiben.
+    Auth ueber ``HF_TOKEN``.
+    """
+    from huggingface_hub import HfApi  # optionale Abhaengigkeit
+
+    api = HfApi()
+    if not api.repo_exists(repo_id, repo_type="dataset"):
+        api.create_repo(repo_id, repo_type="dataset", exist_ok=True)
+    (Path(folder) / _DATASET_CARD).write_text(forecast_card(), encoding="utf-8")
+    api.upload_folder(
+        repo_id=repo_id,
+        repo_type="dataset",
+        folder_path=str(folder),
+        allow_patterns=["*.parquet", _DATASET_CARD],
+        commit_message=message,
+    )
+
+
+def download_dataset(repo_id: str, patterns: list[str]) -> Path:
+    """Dateien eines Datasets lokal spiegeln (Cache, nur Neues wird geladen)."""
+    from huggingface_hub import snapshot_download  # optionale Abhaengigkeit
+
+    return Path(
+        snapshot_download(repo_id, repo_type="dataset", allow_patterns=patterns)
+    )

@@ -54,6 +54,12 @@ PEGELONLINE_HISTORY_TZ = "Europe/Berlin"
 PEGELONLINE_ARCHIVE_STATIONS = ("zollenspieker", "over")
 # Hugging-Face-Dataset, in dem das Parquet-Archiv gehostet wird.
 PEGELONLINE_HF_REPO = "aaronspring/elbe-pegel-over-zollenspieker-minutely-since-2000"
+# Vorhersage-Archiv (fcarchive.py). Eigenes Dataset: anderes Schema, und
+# read_parquet auf das Pegel-Dataset liest dort alle Dateien.
+FORECAST_HF_REPO = "aaronspring/elbe-overwerder-wasserstandsvorhersagen"
+# Messungen St. Pauli dazu: so viele Tage holt jeder Lauf nach. Der Pegel hat kein
+# Langzeitarchiv, PEGELONLINE loescht nach 31 Tagen.
+FORECAST_OBS_DAYS = 8
 
 # BSH WaterLevelForecast (OGC API Features, CC BY 4.0)
 BSH_BASE = "https://gdi.bsh.de/ldproxy/rest/services/WaterLevelForecast"
@@ -63,6 +69,8 @@ BSH_STATION_PATTERNS = {
     "zollenspieker": ("zollenspieker",),
     "st_pauli": ("st. pauli", "st.pauli", "st pauli", "sankt pauli"),
 }
+# Feature-Felder mit dem Zeitstempel der BSH-Vorhersage (erstes belegtes gilt).
+BSH_RUN_TIME_KEYS = ("forecast_timestamp",)
 # Falls die BSH-Vorhersage nicht in cm ueber PNP kommt: hier Offset in cm
 # eintragen (wert_cm_pnp = wert_roh_cm + datum_offset_cm). Mit
 # `python forecast.py --explore` Rohdaten inspizieren.

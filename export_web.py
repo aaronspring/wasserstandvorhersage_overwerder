@@ -16,7 +16,7 @@ import os
 
 import pandas as pd
 
-from wasserstand_overwerder import config, model, pegelonline, webexport
+from wasserstand_overwerder import config, fcarchive, model, pegelonline, webexport
 from wasserstand_overwerder.bsh import BSHClient
 
 
@@ -48,6 +48,11 @@ def main() -> None:
         type=float,
         default=0.0,
         help="--demo: Windstau in cm ~18 h nach jetzt (z. B. 220 fuer Overhaken)",
+    )
+    ap.add_argument(
+        "--archive-out",
+        metavar="DIR",
+        help="Vorhersage und Parameter dieses Laufs fuers Archiv schreiben",
     )
     args = ap.parse_args()
 
@@ -107,6 +112,21 @@ def main() -> None:
         json.dump(payload, fh, ensure_ascii=False, indent=2)
     n = {k: len(v) for k, v in payload["series"].items()}
     print(f"Geschrieben: {out_path}  (Serienlaengen: {n})")
+
+    if args.archive_out:
+        # Nach data.json und abgesichert: das Archiv darf Alarm und Deploy nie stoppen.
+        try:
+            fcarchive.write_run(
+                args.archive_out,
+                fcarchive.forecast_frame(
+                    {"overwerder": target, "zollenspieker": up, "st_pauli": down}, now
+                ),
+                fcarchive.run_frame(
+                    now, params, target, up, down, os.environ.get("GITHUB_SHA")
+                ),
+            )
+        except Exception as e:
+            print(f"::warning::Vorhersage nicht archiviert: {e!r}")
 
 
 if __name__ == "__main__":
