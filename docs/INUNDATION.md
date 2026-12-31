@@ -294,6 +294,24 @@ Vereinshäuser. Die Hüttennummern stammen aus OpenStreetMap
 (© OpenStreetMap-Mitwirkende, ODbL) und sind über die Lage den
 LoD2-Gebäuden zugeordnet (`osm_huettennummern.json`).
 
+**„Wasser auf Gelände“ je Verein:** Die Linie im Pegel-Diagramm gilt für den
+gewählten Verein. Maßstab ist Overhaken: Bei der Marke 834 cm (St. Pauli
+NN+3,0 m) sind im Modell 18 % der Landfläche im Umriss erreicht. Für die anderen
+Vereine ist es der Pegelstand, bei dem derselbe Anteil erreicht ist
+(`gelaendeCm` in `web/src/vereine.ts`):
+
+| Verein | Marke am Pegel Over | erstes Gebäude erreicht ab |
+|---|---|---|
+| Freizeit-, Sport- und Gartenverein Overhaken | 834 | 844 |
+| Sport- und Freizeitverein Overhaken | 856 | 854 |
+| Strandvereinigung Overwärder | 762 | 759 |
+| FWV Vorwärts | 805 | 781 |
+| AWV 09 | 825 | 756 |
+
+Das sind Modellwerte, abhängig von den geschätzten Umrissen und nicht mit
+Beobachtungen der Vereine abgeglichen. „Alle Vereine“ hat keine Marke. Der
+Überflutungs-Alarm (GitHub-Issues) nutzt weiter 834 cm.
+
 ## Asset erzeugen
 
 Nur nötig, wenn sich Ausschnitt oder Parameter in `config.py` ändern

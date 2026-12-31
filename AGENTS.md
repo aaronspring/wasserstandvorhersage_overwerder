@@ -259,6 +259,9 @@ cd web && npm run dev                    # Frontend lokal (data.json vorher erze
   Reihenfolge (Test prueft das); der Schluessel ist Dateiname des Assets und
   URL-Parameter (`?verein=fwv-vorwaerts`, kombinierbar mit `#flut=...`). Standard
   ist Overhaken (`?verein=overhaken` oder ohne Parameter). Die Umrisse der anderen Vereine sind geschaetzt.
+  `?verein=all` zeigt alle Gebaeude (4-m-Raster). Marke "Wasser auf Gelände" im
+  Chart je Verein: `gelaendeCm` in `vereine.ts` (gleicher Flaechenanteil wie
+  Overhaken bei 834 cm, Test prueft; `all` ohne); Alarme bleiben bei 834 cm.
   Huettennummern dort aus OSM (`osm_huettennummern.json`, ODbL): ALKIS-Kennung ->
   Nummer, einmalig zugeordnet und von Hand pflegbar; AWV 09 hat in OSM keine.
 - **3D-Ansicht:** Standard der Karte (ohne WebGL 2D), `web/src/Map3D.tsx`

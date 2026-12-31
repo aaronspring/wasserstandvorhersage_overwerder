@@ -10,6 +10,10 @@ export interface Verein {
   short: string;
   /** Startausschnitt: Huetten des Vereins im Bild. */
   home: Home;
+  /** Marke "Wasser auf Gelände" (cm PNP am Pegel Over): gleicher Flaechenanteil
+   *  unter Wasser wie in Overhaken bei dessen Marke (docs/INUNDATION.md, Test
+   *  prueft). Fehlt sie, gilt data.json; null = keine Marke. */
+  gelaendeCm?: number | null;
   /** Umriss geschaetzt (Luftbild, OSM), nicht vom Verein bestaetigt. */
   approx?: boolean;
   /** Huettennummern stammen aus OpenStreetMap. */
@@ -28,6 +32,7 @@ export const VEREINE: Verein[] = [
     name: "Sport- und Freizeitverein Overhaken",
     short: "Sport- und Freizeitverein Overhaken",
     home: { k: 1.15, cx: 0.61, cy: 0.54 },
+    gelaendeCm: 856,
     approx: true,
     osm: true,
   },
@@ -36,6 +41,7 @@ export const VEREINE: Verein[] = [
     name: "Strandvereinigung Overwärder von 1925 e. V.",
     short: "Strandvereinigung Overwärder",
     home: { k: 1.08, cx: 0.59, cy: 0.53 },
+    gelaendeCm: 762,
     approx: true,
     osm: true,
   },
@@ -44,6 +50,7 @@ export const VEREINE: Verein[] = [
     name: "Freier Wassersport-Verein „Vorwärts“ Hamburg e. V.",
     short: "FWV Vorwärts",
     home: { k: 1.17, cx: 0.52, cy: 0.524 },
+    gelaendeCm: 805,
     approx: true,
     osm: true,
   },
@@ -52,6 +59,7 @@ export const VEREINE: Verein[] = [
     name: "Arbeiter-Wassersport-Verein 09 (AWV 09)",
     short: "AWV 09",
     home: { k: 1, cx: 0.5, cy: 0.5 },
+    gelaendeCm: 825,
     approx: true,
   },
   {
@@ -59,6 +67,7 @@ export const VEREINE: Verein[] = [
     name: "Alle Vereine",
     short: "Alle Vereine",
     home: { k: 1, cx: 0.5, cy: 0.516 },
+    gelaendeCm: null,
     approx: true,
     osm: true,
   },

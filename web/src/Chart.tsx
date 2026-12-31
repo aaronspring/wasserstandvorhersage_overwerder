@@ -434,6 +434,9 @@ export default function Chart({
   // ein typisches Ereignis der Schwelle; erneuter Klick loest es. mousedown/touchstart nicht
   // an den Chart weiterreichen, sonst setzt derselbe Klick die Ablese-Linie.
   const GELAENDE: Scenario = { kind: "level", stufe: "Wasser auf Gelände" };
+  // Nur anklickbar, wenn das typische Ereignis die Marke des Vereins erreicht.
+  const gelaendeClick =
+    gelaende !== null && (findEvent(GELAENDE, events)?.peak_cm ?? 0) >= gelaende;
   const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
   const clickProps = (s: Scenario) => ({
     onMouseDown: stop,
@@ -672,15 +675,15 @@ export default function Chart({
             strokeWidth={1.5}
             strokeDasharray="6 3"
             ifOverflow={zoomed ? "hidden" : "extendDomain"}
-            shape={hitShape(GELAENDE, sameScenario(scenario, GELAENDE))}
+            shape={
+              gelaendeClick ? hitShape(GELAENDE, sameScenario(scenario, GELAENDE)) : undefined
+            }
             label={{
-              ...clickProps(GELAENDE),
+              ...(gelaendeClick ? clickProps(GELAENDE) : {}),
               fontWeight: sameScenario(scenario, GELAENDE) ? 700 : 400,
               value: `Wasser auf Gelände ${Math.round(gelaende)}`,
               // oberhalb der Linie (insideBottom = ueber der Linie bei
-              // horizontaler ReferenceLine, viewBox-Hoehe 0); linksbuendig, um
-              // im Standardfenster (Gelaende ist oberste Linie) nicht mit dem
-              // "Ganzer Zeitraum"-Button oben rechts zu kollidieren.
+              // horizontaler ReferenceLine, viewBox-Hoehe 0); linksbuendig.
               position: "insideBottomLeft",
               fill: colors.gelaende,
               fontSize: 10,

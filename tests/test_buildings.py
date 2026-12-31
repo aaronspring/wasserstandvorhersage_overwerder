@@ -103,6 +103,39 @@ def test_vereine_assets_und_web_liste_passen_zusammen():
             assert all(0 <= x <= 540 and 0 <= y <= 420 for x, y in b["ring"])
 
 
+def test_gelaende_marke_je_verein():
+    """Gleicher Flaechenanteil erreicht wie in Overhaken bei dessen Marke."""
+    from matplotlib.path import Path as MplPath
+
+    from wasserstand_overwerder.inundation_web import decode
+
+    public = Path(__file__).resolve().parents[1] / "web/public"
+    src = (public.parent / "src/vereine.ts").read_text().split("VEREINE: Verein[]")[1]
+    marken = {
+        block.split('"')[0]: re.search(r"gelaendeCm: (\w+)", block)
+        for block in src.split('    key: "')[1:]
+    }
+
+    def spill_over_cm(key):  # Landzellen im Umriss, cm PNP am Pegel Over
+        a = json.loads((public / f"{key}.json").read_text())
+        spill = decode(a, "spill_cm").astype(float)
+        spill[spill == a["nodata"]] = np.inf
+        yy, xx = np.mgrid[: a["height"], : a["width"]] + 0.5
+        x = a["extent"][0] + xx * a["cell_m"]
+        y = a["extent"][3] - yy * a["cell_m"]
+        area = MplPath(np.asarray(config.VEREINE[key]["area"]))
+        inside = area.contains_points(np.c_[x.ravel(), y.ravel()])
+        land = inside.reshape(spill.shape) & (decode(a, "cls") == 0)
+        return spill[land] - config.OVER_PNP_NHN_M * 100
+
+    anteil = (spill_over_cm("overhaken") <= config.WASSER_AUF_GELAENDE_OVER_CM).mean()
+    assert marken.pop("overhaken") is None  # Marke aus data.json
+    assert marken.pop("all").group(1) == "null"
+    for key, marke in marken.items():
+        soll = np.sort(spill_over_cm(key))
+        assert abs(int(marke.group(1)) - soll[int(anteil * len(soll))]) <= 1, key
+
+
 def test_parse_lod2_reads_walls_and_roof(tmp_path):
     def surface(kind, pos):
         return (

@@ -16,7 +16,7 @@ import { fmtDateShort, fmtTime, fmtWeekday } from "./format";
 import type { Payload, Point } from "./types";
 import type { CellWater, Controls3D, Pick3D } from "./Map3D";
 import InfoMenu, { EXPLAINERS } from "./InfoMenu";
-import { VEREINE, vereinFromUrl, vereinToUrl, type Verein } from "./vereine";
+import { VEREINE, vereinToUrl, type Verein } from "./vereine";
 
 // Karte der Kolonie Overhaken (bzw. des gewaehlten Vereins, `vereine.ts`)
 // zum per Klick fixierten Zeitpunkt (sonst
@@ -596,12 +596,15 @@ function scenarioLevel(s: Scenario | null, ev: Events, gaugeZero: number): Scena
 export default function OverhakenMap({
   data,
   dark,
+  verein,
+  setVerein,
 }: {
   data: Payload;
   dark: boolean;
+  verein: Verein;
+  setVerein: (v: Verein) => void;
 }) {
   const [grid, setGrid] = useState<Grid | null>(null);
-  const [verein, setVerein] = useState(vereinFromUrl);
   const [failed, setFailed] = useState<Verein | null>(null);
   const [threeD, setThreeD] = useState(hasWebGL);
   const [exag, setExag] = useState(1); // 1x: Wasserhoehe an den Huetten stimmt
@@ -646,12 +649,6 @@ export default function OverhakenMap({
       stale = true;
     };
   }, [verein, attempt]);
-  // Zurueck/Vor im Browser.
-  useEffect(() => {
-    const onPop = () => setVerein(vereinFromUrl());
-    window.addEventListener("popstate", onPop);
-    return () => window.removeEventListener("popstate", onPop);
-  }, []);
   const chooseVerein = (key: string) => {
     const v = VEREINE.find((x) => x.key === key) ?? VEREINE[0];
     setVerein(v);
@@ -828,19 +825,59 @@ export default function OverhakenMap({
 
   const picker = (
     <div className="card-head">
-    <select
-      className="map-verein"
-      aria-label="Verein"
-      value={verein.key}
-      onChange={(e) => chooseVerein(e.target.value)}
-    >
-      {VEREINE.map((x) => (
-        <option key={x.key} value={x.key}>
-          {x.name}
-        </option>
-      ))}
-    </select>
-    <InfoMenu explainer={EXPLAINERS.ueberflutung} />
+      <select
+        className="map-verein"
+        aria-label="Verein"
+        title={verein.name}
+        value={verein.key}
+        onChange={(e) => chooseVerein(e.target.value)}
+      >
+        {VEREINE.map((x) => (
+          <option key={x.key} value={x.key}>
+            {x.name}
+          </option>
+        ))}
+      </select>
+      <div className="map-styles" role="group" aria-label="Kartenstil">
+        {MAP_STYLES.map((m) => (
+          <button
+            type="button"
+            key={m.key}
+            className={`chart-btn${style === m.key ? " on" : ""}`}
+            aria-pressed={style === m.key}
+            title={
+              m.key === "luftbild" && !hasPhoto ? "Luftbild nicht verfügbar" : m.title
+            }
+            disabled={m.key === "luftbild" && !hasPhoto}
+            onClick={() => chooseStyle(m.key)}
+          >
+            {m.label}
+          </button>
+        ))}
+        <button
+          type="button"
+          className={`chart-btn${threeD ? " on" : ""}`}
+          aria-pressed={threeD}
+          title="Gelände, Wasser und Gebäude räumlich"
+          onClick={() => {
+            setProbe(null);
+            setThreeD((x) => !x);
+          }}
+        >
+          3D
+        </button>
+        {threeD && (
+          <button
+            type="button"
+            className={`chart-btn${exag > 1 ? " on" : ""}`}
+            title="Gelände und Wasser überhöhen (Hütten bleiben in echter Höhe)"
+            onClick={() => setExag((x) => (x > 1 ? 1 : EXAG))}
+          >
+            {exag}× Höhe
+          </button>
+        )}
+      </div>
+      <InfoMenu explainer={EXPLAINERS.ueberflutung} />
     </div>
   );
   const loadNote = failed ? (
@@ -991,45 +1028,6 @@ export default function OverhakenMap({
               </>
             )}
           </p>
-        </div>
-        <div className="map-styles" role="group" aria-label="Kartenstil">
-          {MAP_STYLES.map((m) => (
-            <button
-              type="button"
-              key={m.key}
-              className={`chart-btn${style === m.key ? " on" : ""}`}
-              aria-pressed={style === m.key}
-              title={
-                m.key === "luftbild" && !hasPhoto ? "Luftbild nicht verfügbar" : m.title
-              }
-              disabled={m.key === "luftbild" && !hasPhoto}
-              onClick={() => chooseStyle(m.key)}
-            >
-              {m.label}
-            </button>
-          ))}
-          <button
-            type="button"
-            className={`chart-btn${threeD ? " on" : ""}`}
-            aria-pressed={threeD}
-            title="Gelände, Wasser und Gebäude räumlich"
-            onClick={() => {
-              setProbe(null);
-              setThreeD((x) => !x);
-            }}
-          >
-            3D
-          </button>
-          {threeD && (
-            <button
-              type="button"
-              className={`chart-btn${exag > 1 ? " on" : ""}`}
-              title="Gelände und Wasser überhöhen (Hütten bleiben in echter Höhe)"
-              onClick={() => setExag((x) => (x > 1 ? 1 : EXAG))}
-            >
-              {exag}× Höhe
-            </button>
-          )}
         </div>
         <dl className="map-stats">
           <div>
@@ -1222,21 +1220,6 @@ export default function OverhakenMap({
         {photoBadge}
         {probeBox}
       </div>
-      {grid.verein.approx && (
-        <p className="map-note">
-          Auswahl der Gebäude ungefähr, nicht vom Verein bestätigt.
-          {grid.verein.osm && (
-            <>
-              {" "}
-              Hüttennummern ©{" "}
-              <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
-                OpenStreetMap-Mitwirkende
-              </a>{" "}
-              (ODbL).
-            </>
-          )}
-        </p>
-      )}
       <div className="map-foot">
         <span className="map-ramp" aria-hidden="true">
           {[0, 50, 100, 150, 200, 250].map((c) => (
@@ -1252,6 +1235,22 @@ export default function OverhakenMap({
         )}
         <details className="muted foot-details">
           <summary>Details</summary>
+          {grid.verein.approx && (
+            <>
+              Auswahl der Gebäude ungefähr, nicht vom Verein bestätigt.
+              {grid.verein.osm && (
+                <>
+                  {" "}
+                  Hüttennummern ©{" "}
+                  <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
+                    OpenStreetMap-Mitwirkende
+                  </a>{" "}
+                  (ODbL).
+                </>
+              )}
+              <br />
+            </>
+          )}
           Mit der Maus über das Diagramm fahren; ein Klick fixiert den
           Zeitpunkt (nächster Klick löst ihn), dann zeigt die Maus auf der Karte die
           Wassertiefe.
