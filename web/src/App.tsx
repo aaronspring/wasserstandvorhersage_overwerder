@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import Chart, { SERIES } from "./Chart";
 import { useScenarioEnd } from "./cursor";
@@ -8,6 +8,7 @@ import InfoMenu, { EXPLAINERS } from "./InfoMenu";
 import OverhakenMap from "./OverhakenMap";
 import { useTheme } from "./theme";
 import type { Payload, SeriesKey } from "./types";
+import { vereinFromUrl } from "./vereine";
 
 const DATA_URL = `${import.meta.env.BASE_URL}data.json`;
 
@@ -20,6 +21,21 @@ export default function App() {
   const { colors, mode } = useTheme();
   const [data, setData] = useState<Payload | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [verein, setVerein] = useState(vereinFromUrl);
+  // Zurueck/Vor im Browser.
+  useEffect(() => {
+    const onPop = () => setVerein(vereinFromUrl());
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+  // "Wasser auf Gelände" gilt je Verein; ohne eigene Marke die aus data.json.
+  const chartData = useMemo(
+    () =>
+      data && verein.gelaendeCm !== undefined
+        ? { ...data, gelaende_cm: verein.gelaendeCm }
+        : data,
+    [data, verein],
+  );
   // Über die Legende aus-/eingeblendete Serien.
   const [hidden, setHidden] = useState<Set<SeriesKey>>(() => new Set());
   // Top-10-Sturmflut-Marken (per Button einblendbar; Default aus, da sie weit
@@ -136,16 +152,20 @@ export default function App() {
 
       <div className="chart-map">
         <main className="chart-card">
+          <div className="card-head">
+            <h2>Pegel Over</h2>
+            <InfoMenu explainer={EXPLAINERS.modell} />
+          </div>
           {error && (
             <div className="status">
               Daten konnten nicht geladen werden ({error}).
             </div>
           )}
           {!error && !data && <div className="status">Lade Daten …</div>}
-          {data && (
+          {chartData && (
             <div className="chart-box">
               <Chart
-                data={data}
+                data={chartData}
                 colors={colors}
                 hidden={hidden}
                 showSurges={showSurges}
@@ -201,10 +221,14 @@ export default function App() {
                 </svg>
                 Vorhersagebeginn
               </span>
-              {typeof data.gelaende_cm === "number" ? (
+              {typeof chartData?.gelaende_cm === "number" ? (
                 <span
                   className="leg-item"
-                  title="Ab St. Pauli NN+3,0 m steht Wasser auf dem Overwerder-Gelände (auf Pegel Over übersetzt)"
+                  title={
+                    verein.gelaendeCm === undefined
+                      ? "Ab St. Pauli NN+3,0 m steht Wasser auf dem Overwerder-Gelände (auf Pegel Over übersetzt)"
+                      : `Geschätzt: Ab ${verein.gelaendeCm} cm am Pegel Over steht etwa ein Fünftel des Geländes unter Wasser (${verein.short})`
+                  }
                 >
                   <svg width="26" height="10" aria-hidden="true">
                     <line
@@ -330,16 +354,29 @@ export default function App() {
               Zollenspieker ↔ St. Pauli auf Overwerder, kalibriert am Pegel Over.
             </details>
           )}
-          {data && (
-            <p className="chart-foot">
-              Privates Hobbyprojekt, mit KI gebaut · ohne Gewähr · keine amtliche
-              Sturmflutwarnung
-            </p>
-          )}
         </main>
 
-        {data && <OverhakenMap data={data} dark={mode === "dark"} />}
+        {data && (
+          <OverhakenMap
+            data={data}
+            dark={mode === "dark"}
+            verein={verein}
+            setVerein={setVerein}
+          />
+        )}
       </div>
+
+      <footer className="page-foot">
+        Privates Hobbyprojekt, mit KI gebaut · ohne Gewähr · keine amtliche
+        Sturmflutwarnung
+        <br />
+        <small>
+          Impressum: Aaron Spring,{" "}
+          <a href="https://aaronspring.github.io" target="_blank" rel="noreferrer">
+            aaronspring.github.io
+          </a>
+        </small>
+      </footer>
 
     </div>
   );

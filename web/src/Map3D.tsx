@@ -2,7 +2,7 @@ import { useEffect, useRef, type MutableRefObject } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 
-import { claimPinch, HOME } from "./useZoom";
+import { claimPinch, type Home } from "./useZoom";
 
 // 3D-Ansicht der Overhaken-Karte (three.js, eigenes Paket):
 // Gelaende (2-m-Raster) mit Luftbild, Wasserflaeche aus derselben Rechnung wie
@@ -14,7 +14,7 @@ import { claimPinch, HOME } from "./useZoom";
 // Lange Brennweite aus grosser Entfernung: parallele Kanten bleiben fast parallel.
 // Weitwinkel laesst nahe Huetten gross und schief wirken.
 const FOV = 12;
-// Start wie die 2D-Karte (`HOME`): Norden oben, Elbe links; nur gekippt.
+// Start wie die 2D-Karte (`home`): Norden oben, Elbe links; nur gekippt.
 const TILT = (52 * Math.PI) / 180; // Blickwinkel ueber dem Horizont (90 Grad = 2D)
 const PARZ_PX_PER_M = 3; // Parzellen-Nummern erst ab hier, sonst verdecken sie die Haeuser
 const FADE_CM = 20; // bis zu dieser Tiefe blendet das Wasser ein
@@ -49,6 +49,9 @@ export interface Controls3D {
 }
 
 interface Props {
+  /** Verein und dessen Startausschnitt; Wechsel nur mit neuem `key`. */
+  name: string;
+  home: Home;
   width: number;
   height: number;
   cell: number;
@@ -192,6 +195,7 @@ const size = (s: THREE.Sprite, m: number) => s.scale.set(s.userData.ratio * m, m
 export default function Map3D(p: Props) {
   const host = useRef<HTMLDivElement>(null);
   const api = useRef<{ water: THREE.BufferGeometry; draw: () => void; stretch: (k: number) => void } | null>(null);
+  const start = p.home;
   const { width: w, height: h, cell, z, nodata, buildings, labels, photoUrl, groundMap, exag, dark, controls, onPick } = p;
   // Kamera ueberlebt den Neuaufbau der Szene (Stil- oder Farbwechsel).
   const view = useRef<{ pos: THREE.Vector3; target: THREE.Vector3 } | null>(null);
@@ -213,10 +217,13 @@ export default function Map3D(p: Props) {
     scene.background = new THREE.Color(dark ? 0x1b242c : 0xcfe0ea);
     scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8470, dark ? 1.3 : 2.1));
     const sun = new THREE.DirectionalLight(0xfff1dc, dark ? 1.2 : 2.2);
-    sun.position.set(-160, 190, 120);
+    const far = H / 420; // Schattenbereich waechst mit dem Ausschnitt
+    sun.position.set(-160 * far, 190 * far, 120 * far);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
-    Object.assign(sun.shadow.camera, { left: -260, right: 260, top: 260, bottom: -260, far: 600 });
+    Object.assign(sun.shadow.camera, {
+      left: -260 * far, right: 260 * far, top: 260 * far, bottom: -260 * far, far: 600 * far,
+    });
     sun.shadow.bias = -0.0006;
     scene.add(sun);
 
@@ -282,7 +289,7 @@ export default function Map3D(p: Props) {
       return s;
     });
 
-    const c = to([W * HOME.cx, H * (1 - HOME.cy), 3]);
+    const c = to([W * start.cx, H * (1 - start.cy), 3]);
     const viewM = H * Math.sin(TILT) * 0.94; // knapp angeschnitten, kein leerer Rand
     const camera = new THREE.PerspectiveCamera(FOV, 1, 20, 6000);
     const dist = viewM / 2 / Math.tan((FOV * Math.PI) / 360);
@@ -290,7 +297,7 @@ export default function Map3D(p: Props) {
     const home = () => {
       const up = c[1] * stretched.current;
       ctl.target.set(c[0], up, c[2]);
-      const d = dist / HOME.k;
+      const d = dist / start.k;
       camera.position.set(c[0], up + d * Math.sin(TILT), c[2] + d * Math.cos(TILT));
     };
     if (view.current) {
@@ -306,7 +313,7 @@ export default function Map3D(p: Props) {
     const onWheel = (e: WheelEvent) => {
       const d = ctl.getDistance();
       const stuck =
-        e.deltaY > 0 ? d >= (dist / HOME.k) * 0.999 : !e.deltaY || d <= ctl.minDistance * 1.001;
+        e.deltaY > 0 ? d >= (dist / start.k) * 0.999 : !e.deltaY || d <= ctl.minDistance * 1.001;
       if (stuck) e.stopPropagation();
     };
     el.addEventListener("wheel", onWheel, { capture: true, passive: true });
@@ -449,7 +456,7 @@ export default function Map3D(p: Props) {
       renderer.forceContextLoss();
       renderer.domElement.remove();
     };
-  }, [w, h, cell, z, nodata, buildings, labels, photoUrl, groundMap, dark, controls, onPick]);
+  }, [w, h, cell, z, nodata, buildings, labels, photoUrl, groundMap, dark, controls, onPick, start]);
 
   useEffect(() => {
     api.current?.stretch(exag);
@@ -505,7 +512,7 @@ export default function Map3D(p: Props) {
       ref={host}
       className="map-3d"
       role="img"
-      aria-label="3D-Karte von Overhaken: Gelände, Wasser und Hütten"
+      aria-label={`3D-Karte ${p.name}: Gelände, Wasser und Hütten`}
     />
   );
 }

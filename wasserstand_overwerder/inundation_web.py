@@ -182,12 +182,12 @@ def dop_url(view, year: int, m_per_px: float = 0.5) -> str:
     return f"{DOP_WMS_URL}?{urlencode(q)}"
 
 
-def fetch_dop(path: str | Path, view, year: int) -> Path:
+def fetch_dop(path: str | Path, view, year: int, m_per_px: float = 0.5) -> Path:
     """Luftbild fuer ``view`` als JPEG speichern (braucht Netz)."""
     import urllib.request
 
     p = Path(path)
-    with urllib.request.urlopen(dop_url(view, year), timeout=60) as r:
+    with urllib.request.urlopen(dop_url(view, year, m_per_px), timeout=60) as r:
         if not r.headers.get("Content-Type", "").startswith("image/"):
             raise RuntimeError(f"WMS lieferte kein Bild: {r.read(300)!r}")
         p.write_bytes(r.read())

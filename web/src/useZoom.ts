@@ -15,8 +15,12 @@ export interface View {
 }
 
 export const MAX_ZOOM = 6;
-/** Startausschnitt (2D und 3D): Huetten mit Elbstrand; Mitte in Anteilen der Karte. */
-export const HOME = { k: 1.55, cx: 0.42, cy: 0.532 };
+/** Startausschnitt (2D und 3D), je Verein in `vereine.ts`; Mitte in Anteilen der Karte. */
+export interface Home {
+  k: number;
+  cx: number;
+  cy: number;
+}
 
 function clamp(v: View, w: number, h: number): View {
   const k = Math.min(Math.max(v.k, 1), MAX_ZOOM);
@@ -26,8 +30,8 @@ function clamp(v: View, w: number, h: number): View {
   return { k, x, y };
 }
 
-const homeView = (w: number, h: number): View =>
-  clamp({ k: HOME.k, x: w / 2 - HOME.cx * w * HOME.k, y: h / 2 - HOME.cy * h * HOME.k }, w, h);
+const homeOf = (o: Home, w: number, h: number): View =>
+  clamp({ k: o.k, x: w / 2 - o.cx * w * o.k, y: h / 2 - o.cy * h * o.k }, w, h);
 
 /** Zoom um den Punkt (cx, cy) in Rahmen-Pixeln um den Faktor f. */
 export function zoomAt(v: View, f: number, cx: number, cy: number, w: number, h: number): View {
@@ -57,7 +61,10 @@ export function claimPinch(el: HTMLElement): () => void {
 }
 
 /** `ready`: Rahmen ist gerendert (die Karte erscheint erst nach dem Laden). */
-export function useZoom(frame: RefObject<HTMLDivElement | null>, ready: boolean) {
+export function useZoom(frame: RefObject<HTMLDivElement | null>, ready: boolean, home: Home) {
+  const homeRef = useRef(home);
+  homeRef.current = home;
+  const homeView = useCallback((w: number, h: number) => homeOf(homeRef.current, w, h), []);
   // null = Startausschnitt (folgt der Rahmengroesse, Seite bleibt scrollbar).
   const [moved, setView] = useState<View | null>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
