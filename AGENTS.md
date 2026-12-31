@@ -44,7 +44,7 @@ Nur auf ausdrücklichen Auftrag ausführen:
 
 | Thema | Datei |
 |---|---|
-| Fallstricke zu Modell, BSH, Archiv/HF, Alarm, Gelände/Gebäude | Abschnitt in `AGENT_LEARNINGS.md` |
+| Fallstricke zu Modell, BSH, Archiv/HF, Alarm, Gelände/Gebäude, Vereine der Karte | Abschnitt in `AGENT_LEARNINGS.md` |
 | Frontend | `web/AGENTS.md` |
 | Interpolationsmodell; Grenzen bei Sturmflut | `PLAN_MWP.md`; `docs/CAVEAT.md` |
 | Schwellen, Ausrichtung Over ↔ St. Pauli | `docs/STURMFLUT_EDA.md` |
