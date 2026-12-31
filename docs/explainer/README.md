@@ -8,7 +8,7 @@ Die Web-App verlinkt drei statische Erklärseiten über je ein ⓘ-Symbol (`web/
 | Das Vorhersagemodell | `modell.archify.md` (+ `sample_day.csv`, `tau_sweep.csv`) | `web/public/explainer/modell.html` |
 | So rechnet die Überflutungskarte | `ueberflutung.archify.md` (+ `ueberflutung_nass.csv`, `karte-sturmflut.jpg`) | `web/public/explainer/ueberflutung.html` |
 
-Die Seiten sind ein **Snapshot** (Modell vom 30.11.2026, App und Überflutungskarte
+Die Seiten sind ein **Snapshot** (Kalibrierung und Güte der Modellseite vom 30.11.2026, Bias-Test, App und Überflutungskarte
 vom 31.12.2026 mit der Vereinsauswahl): Die Zahlen der Modellseite
 (Kalibrierung, Fehler, Rückblick-Test) stammen aus 30 Tagen PEGELONLINE-Messung,
 die der Überflutungsseite (nasse Fläche und Hütten je Wasserstand) aus
@@ -33,6 +33,6 @@ rm web/public/explainer/*.json   # Prüfprotokolle nicht ausliefern
 `@source`-Zeilen der Entwürfe nachziehen.
 
 **Quellen-Commits:** `--repo-root .` pinnt jede Code-Quelle auf den aktuellen
-`HEAD`. Wird ein Branch per Squash gemergt, fehlen diese Commits auf `main` und
-die Quellenlinks zeigen ins Leere. Daher entweder mit Merge-Commit mergen oder
-die Seiten nach dem Merge auf `main` neu bauen.
+`HEAD`. Diesen Commit vorher pushen und über einen PR mergen: GitHub behält die
+Commits eines PRs auch nach Squash-Merge und Löschen des Branches (geprüft an
+#92), die Quellenlinks bleiben also gültig.

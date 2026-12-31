@@ -5,17 +5,20 @@ Das Modell verschiebt die BSH-Kurven von Zollenspieker und St. Pauli um die Lauf
 - Die Welle braucht von St. Pauli bis Zollenspieker etwa 55 min; Overwerder liegt bei 28 % der Strecke.[](source:interpolate)
 - Eine Gittersuche über τ plus lineare Regression findet Gewichte und Offset.[](source:calibrate)
 - Messlücken über 30 min bleiben bei der Kalibrierung außen vor; vorher hob eine 38-h-Lücke den RMSE von 3,7 auf 25 cm.[](source:grid)
-- Die Bias-Korrektur mittelt über eine volle Tideperiode (12,42 h); das alte 6-h-Fenster war im Rückblick-Test schlechter als nichts.[](source:bias)
+- Die Bias-Korrektur zieht die letzten Fehler am Hoch- und am Niedrigwasser getrennt ab; der RMSE am Hochwasser sank im Dezember 2026 von 4,4 auf 1,6 cm.[](source:biastest)
 
-@answer scope="Snapshot 30.11.2026 · PEGELONLINE-Messung 31.10.–30.11.2026 · eigene Auswertung · Eingänge gemessen, nicht BSH-Vorhersage"
+@answer scope="Kalibrierung: PEGELONLINE 31.10.–30.11.2026 · Bias-Test: Dezember 2026 · Eingänge gemessen, nicht BSH-Vorhersage"
 @meta locale=en
-@source interpolate title="model.interpolate" path=wasserstand_overwerder/model.py lines=101:112
-@source calibrate title="model.calibrate" path=wasserstand_overwerder/model.py lines=115:176
-@source grid title="model._on_grid" path=wasserstand_overwerder/model.py lines=72:98
-@source params title="Params und Entfernungsgewichte" path=wasserstand_overwerder/model.py lines=26:45
-@source bias title="model.recent_bias_cm" path=wasserstand_overwerder/model.py lines=179:204
-@source caveat title="CAVEAT.md: Grenzen bei Sturmflut" path=docs/CAVEAT.md lines=40:95
-@source tests title="Synthetik-Tests des Modells" path=tests/test_model.py lines=62:88
+@source interpolate title="model.interpolate" path=wasserstand_overwerder/model.py lines=109:120
+@source calibrate title="model.calibrate" path=wasserstand_overwerder/model.py lines=123:184
+@source grid title="model._on_grid" path=wasserstand_overwerder/model.py lines=80:106
+@source params title="Params und Entfernungsgewichte" path=wasserstand_overwerder/model.py lines=35:54
+@source bias title="model.tide_bias und correct_bias" path=wasserstand_overwerder/model.py lines=253:316
+@source apply title="TideBias.apply" path=wasserstand_overwerder/model.py lines=213:229
+@source mean title="model.recent_bias_cm" path=wasserstand_overwerder/model.py lines=187:210
+@source biastest title="CAVEAT.md: Bias-Korrektur im Rückblick-Test" path=docs/CAVEAT.md lines=82:105
+@source caveat title="CAVEAT.md: Grenzen bei Sturmflut" path=docs/CAVEAT.md lines=42:80
+@source tests title="Synthetik-Tests des Modells" path=tests/test_model.py lines=66:82
 
 ## Wann kommt die Tidewelle wo an? {#laufzeit}
 
@@ -98,18 +101,31 @@ Kalibriert liegen 95 % der Minuten innerhalb von 7,7 cm. Der Fehler hängt kaum 
 
 Auf den sauberen Minuten bewertet, sind beide Parametersätze fast gleich gut (MAE 4,7 gegen 2,7 cm). Die verfälschte Kennzahl täuschte also mehr, als die Vorhersage litt. Jetzt bleiben Lücken über 30 min bei der Kalibrierung leer (`max_gap_minutes`).[](source:grid)
 
-## Über welches Fenster wird der Bias korrigiert? {#bias}
+## Wie wird der Bias korrigiert? {#bias}
 
-`export_web.py --bias-correct` zieht das mittlere Residuum Modell − Over von der ganzen Vorhersage ab. Das Fenster ist jetzt eine volle Tideperiode, 12,42 h, statt 6 h. Decken Modell und Messung weniger als 90 % davon ab, wird nicht korrigiert.[](source:bias) Ein Rückblick-Test mit 106 Startzeiten im 6-h-Takt misst den Fehler der jeweils nächsten 24 h.
+Das Modell liegt am Hochwasser zu tief und am Niedrigwasser zu hoch. Ein Mittel über eine ganze Tide hebt beides gegeneinander auf. `export_web.py --bias-correct` rechnet deshalb die Fehler der letzten 2 Hochwasser und der letzten 2 Niedrigwasser getrennt aus.[](source:bias)
 
-| Fenster | MAE der nächsten 24 h |
-| --- | --- |
-| Ohne Korrektur | 2,72 cm |
-| 6 h (bisher) | 2,83 cm {caution:Schlechter} |
-| 12,42 h (ein M2-Zyklus, jetzt) | 2,70 cm {good:Neu} |
-| 24,84 h (zwei Zyklen) | 2,69 cm |
+@steps id=bias-steps
+| b-err | Fehler messen | Das Modell rechnet mit den gemessenen Pegeln Zollenspieker und St. Pauli. Der Vergleich mit Over ergibt je einen Fehler für Hoch- und Niedrigwasser.[](source:bias) |
+| b-apply | Abziehen | Die Korrektur gilt voll am Scheitel und klingt über 30 % des Tidenhubs auf 0 ab.[](source:apply) |
+| b-fallback | Rückfall | Fehlen vollständig gemessene Tiden, gilt das Mittel einer Tideperiode (12,42 h). Deckt die Messung weniger als 90 % davon ab, bleibt die Vorhersage unverändert.[](source:mean) |
 
-Sechs Stunden sind etwa ein halber Tidezyklus. Der Mittelwert hängt dann davon ab, ob gerade Flut oder Ebbe war, und nicht vom echten Versatz. Der Test nutzt gemessene statt vorhergesagter Eingänge. Im Betrieb fängt die Korrektur auch Fehler der BSH-Vorhersage ab, die dieser Test nicht sieht.
+Ein Rückblick-Test vergleicht das frühere Mittel über 12,42 h mit der getrennten Korrektur, bis 72 h im Voraus. Die Tabellen zeigen den RMSE.[](source:biastest)
+
+| Dezember 2026, 41 Hochwasser | Mittel (vorher) | Getrennt (jetzt) |
+| --- | --- | --- |
+| Hochwasser | 4,4 cm | 1,6 cm {good:Besser} |
+| Niedrigwasser | 7,7 cm | 2,4 cm {good:Besser} |
+| Ganze Kurve | 4,2 cm | 4,5 cm {caution:Etwas schlechter} |
+
+| 10 Zeiträume 2013–2026, 3516 Hochwasser | Mittel (vorher) | Getrennt (jetzt) |
+| --- | --- | --- |
+| Hochwasser | 4,1 cm | 2,3 cm {good:Besser} |
+| Hohe Scheitel ab 888 cm | 5,6 cm | 4,7 cm {good:Besser} |
+| Niedrigwasser | 9,3 cm | 5,9 cm {good:Besser} |
+| Ganze Kurve | 6,7 cm | 7,1 cm {caution:Etwas schlechter} |
+
+Für die 10 Zeiträume steht der Pegel Cranz anstelle von St. Pauli. Der Test nutzt gemessene Eingänge; der Fehler der BSH-Vorhersage kommt im Betrieb hinzu und wird durch die Korrektur nicht kleiner.
 
 ## Wo gilt das Modell nicht? {#grenzen}
 
@@ -123,6 +139,6 @@ Sechs Stunden sind etwa ein halber Tidezyklus. Der Mittelwert hängt dann davon 
 ## Was ist umgesetzt, was ist offen? {#todo}
 
 - [x] Lücken über 30 min in den Messungen vor der Kalibrierung ausschließen.
-- [x] Bias-Fenster von 6 h auf 12,42 h stellen.
+- [x] Bias getrennt nach Hoch- und Niedrigwasser korrigieren.
 - [ ] Gütekennzahlen der CI-Kalibrierung in `data.json` mitschreiben, damit eine Verfälschung auffällt.
 - [ ] Eine Sturmflut-Phase separat kalibrieren, sobald eine im 31-Tage-Fenster liegt.

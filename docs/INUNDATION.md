@@ -312,6 +312,39 @@ Das sind Modellwerte, abhängig von den geschätzten Umrissen und nicht mit
 Beobachtungen der Vereine abgeglichen. „Alle Vereine“ hat keine Marke. Der
 Überflutungs-Alarm (GitHub-Issues) nutzt weiter 834 cm.
 
+### Abgleich mit Luftbildern: Sportplatz des FWV Vorwärts
+
+Der Sportplatz liegt in einer Mulde (rund 2,35–2,6 m NHN, Rand 2,95 m). Im Modell
+läuft er ab **805 cm** am Pegel Over voll, das sind 59 cm über dem mittleren
+Hochwasser. 2016–2025 erreichten das 28 bis 95 Hochwasser im Jahr, meist im
+Winter. Danach steht Wasser, bis es mit 1 cm/h versickert ist (höchstens etwa
+60 cm, also bis zu 2–3 Tage).
+
+Die Luftbilder der LGV (DOP-Zeitreihen, Flugdatum aus den AdV-Metadaten) bestätigen das:
+
+| Flugdatum | letztes Hochwasser ab 805 cm | Sportplatz im Bild |
+|---|---|---|
+| 07.04.2018 | 850 cm, 1,6 Tage vorher | **See**, Uferlinie etwa 2,6–2,7 m NHN |
+| 30.05.2021 | 817 cm, 3,3 Tage vorher | trocken |
+| 11.06.2015 | 815 cm, 7,7 Tage vorher | trocken |
+| 17.03.2016, 31.08.2016, 01.05.2017, 07.06.2019, 18.04.2020, 23.03.2022, 08.05.2024, 19.02.2025, 09.03.2026 | mindestens 15 Tage vorher | trocken |
+
+![Sportplatz am 07.04.2018 unter Wasser, mit Höhenlinien des DGM1](explainer/sportplatz-2018.jpg)
+
+*Luftbild vom 07.04.2018 mit DGM1-Höhenlinien 2,6 m (gelb), 2,7 m (orange) und
+2,95 m (rot, Überlaufhöhe). © Freie und Hansestadt Hamburg, LGV, dl-de/by-2.0,
+verändert.*
+
+Das Bild von 2023 zeigt den Platz dunkel und womöglich nass; für 2012–2014 und 2023
+fehlt das Flugdatum der Kachel, diese Bilder sind nicht ausgewertet.
+
+Das Modell sagt für den 07.04.2018 2,57 m voraus (2,95 m minus 38 cm). Das
+Wasser lief 2018 also nicht schnell ab, sondern eher etwas langsamer als mit
+1 cm/h. Grenzen: Es ist ein einzelnes Ereignis, das 2,5 h über 805 cm lag, und das
+Gelände stammt von 2022. Ob schon ein kurzer Scheitel knapp über 805 cm die Mulde
+(rund 1700 m³) ganz füllt, belegen die Bilder nicht; das Modell kennt keine
+Durchflussmengen.
+
 ## Asset erzeugen
 
 Nur nötig, wenn sich Ausschnitt oder Parameter in `config.py` ändern

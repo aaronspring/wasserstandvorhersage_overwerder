@@ -22,6 +22,7 @@ Die Karte vergleicht für jede 2-m-Zelle den Wasserstand am Pegel Over mit der *
 @source asset title="Karten-Asset overhaken.json (Gelände, Gebäude)" path=web/public/overhaken.json
 @source vereine title="Vereine: Umrisse und Ausschnitte" path=wasserstand_overwerder/config.py lines=300:447
 @source marken title="Marke je Verein (gelaendeCm)" path=web/src/vereine.ts lines=5:80
+@source luftbilder title="INUNDATION.md: Abgleich mit Luftbildern" path=docs/INUNDATION.md lines=315:346
 @source vereinsdoc title="INUNDATION.md: Weitere Vereine" path=docs/INUNDATION.md lines=273:313
 
 ## Was rechnet Python einmal, was der Browser je Zeitpunkt? {#ablauf}
@@ -148,6 +149,20 @@ Die Werte stammen aus dem LGV-Bodenprofil 3488, einer Bohrung von 1988 mitten in
 | wirksam, in Reihe | Narbe über Sand, 1 m tief | 13,4 cm/h |
 
 Die kf-Werte sind Kennwerte aus der Bodenart, keine Messung. Ein einfacher Ring-Versickerungstest auf ein bis zwei Parzellen würde sie direkt messen.
+
+## Stimmt das mit Luftbildern überein? {#luftbilder}
+
+Der Sportplatz des FWV Vorwärts liegt in einer Mulde. Im Modell läuft sie ab 805 cm am Pegel Over voll, danach versickert das Wasser mit 1 cm/h. Datierte Luftbilder der LGV prüfen beides.[](source:luftbilder)
+
+| Flugdatum | Letztes Hochwasser ab 805 cm | Sportplatz im Bild |
+| --- | --- | --- |
+| 07.04.2018 | 850 cm, 1,6 Tage vorher | See {good:Passt} |
+| 30.05.2021 | 817 cm, 3,3 Tage vorher | trocken {good:Passt} |
+| 11.06.2015 | 815 cm, 7,7 Tage vorher | trocken {good:Passt} |
+
+@image path=sportplatz-2018.jpg alt="Luftbild vom 07.04.2018: Der Sportplatz steht unter Wasser, die Uferlinie liegt zwischen den Höhenlinien 2,6 und 2,7 m" caption="07.04.2018 mit Höhenlinien 2,6 m (gelb), 2,7 m (orange) und 2,95 m (rot, Überlaufhöhe). © Freie und Hansestadt Hamburg, LGV, dl-de/by-2.0, verändert."
+
+Das Modell erwartet für diesen Tag einen Spiegel von 2,57 m NHN; im Bild liegt das Ufer bei etwa 2,6 bis 2,7 m. Das Wasser lief also nicht schnell ab. Es ist ein einzelnes Ereignis: Ob ein kurzer Scheitel knapp über 805 cm die Mulde ganz füllt, belegen die Bilder nicht.
 
 ## Wo liegt das Modell daneben? {#grenzen}
 
