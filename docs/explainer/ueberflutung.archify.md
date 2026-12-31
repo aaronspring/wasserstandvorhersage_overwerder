@@ -1,11 +1,11 @@
-# Wie rechnet die Overhaken-Karte, wo Wasser steht? {#overhaken-ueberflutung}
+# Wie rechnet die Überflutungskarte, wo Wasser steht? {#overhaken-ueberflutung}
 
-Die Karte vergleicht für jede 2-m-Zelle den Wasserstand am Pegel Over mit der **Überlaufhöhe**: dem niedrigsten Elbe-Stand, bei dem Wasser die Zelle über einen zusammenhängenden Weg erreicht. Fließzeit, versickernder Sandboden und Stauwasser in Senken verfeinern das. Zwischen **840 und 900 cm** am Pegel Over kippt die Kolonie von fast trocken zu weitgehend überflutet.
+Die Karte vergleicht für jede 2-m-Zelle den Wasserstand am Pegel Over mit der **Überlaufhöhe**: dem niedrigsten Elbe-Stand, bei dem Wasser die Zelle über einen zusammenhängenden Weg erreicht. Fließzeit, versickernder Sandboden und Stauwasser in Senken verfeinern das. Zwischen **840 und 900 cm** am Pegel Over kippt die Kolonie Overhaken von fast trocken zu weitgehend überflutet.
 
 - Python rechnet einmal Gelände, Überlaufhöhe und Fließzeit; der Browser rechnet je Zeitpunkt nur noch die Tiefe.[](source:doc)
 - Eine Senke hinter einem Sommerdeich läuft erst voll, wenn dessen niedrigste Stelle überströmt wird.[](source:spill)
 - Trockener Sand schluckt anfangs etwa 13 cm/h; Wasser steht erst, wenn die Tide schneller steigt.[](source:pond)
-- Ab etwa 844 cm über PNP am Pegel Over erreicht Wasser die ersten Hütten (113 und 121).[](source:asset)
+- Ab etwa 844 cm über PNP am Pegel Over erreicht Wasser die ersten Hütten in Overhaken (113 und 121); vier weitere Vereine sind über der Karte wählbar.[](source:asset)
 
 @answer scope="Badewannenmodell mit Verbindung · ein Pegel (Over) für das ganze Vorland · Gelände DGM1 2022, ±15 cm"
 @meta locale=en
@@ -14,12 +14,15 @@ Die Karte vergleicht für jede 2-m-Zelle den Wasserstand am Pegel Over mit der *
 @source travel title="inundation.travel_distance" path=wasserstand_overwerder/inundation.py lines=217:244
 @source bed title="fill_riverbed und channel_mask" path=wasserstand_overwerder/inundation.py lines=147:168
 @source fillmask title="water_fill_mask (Platzhalter im DGM1)" path=wasserstand_overwerder/inundation.py lines=170:183
-@source surface title="surfaceFn: Auflauf und Ablauf" path=web/src/OverhakenMap.tsx lines=165:197
-@source pond title="pondFn: Bodenspeicher beim Auflauf" path=web/src/OverhakenMap.tsx lines=220:311
-@source params title="Parameter: Versickerung, Boden, Fließgeschwindigkeit" path=wasserstand_overwerder/config.py lines=268:310
-@source anim title="Flut-Animation: Scheitel ±12 h, Anhalten per Klick" path=web/src/OverhakenMap.tsx lines=624:661
-@source events title="Top-10 und typische Ereignisse je Schwelle" path=wasserstand_overwerder/config.py lines=124:155
+@source surface title="surfaceFn: Auflauf und Ablauf" path=web/src/OverhakenMap.tsx lines=207:239
+@source pond title="pondFn: Bodenspeicher beim Auflauf" path=web/src/OverhakenMap.tsx lines=240:353
+@source params title="Parameter: Versickerung, Boden, Fließgeschwindigkeit" path=wasserstand_overwerder/config.py lines=446:489
+@source anim title="Flut-Animation: Scheitel ±12 h, Anhalten per Klick" path=web/src/OverhakenMap.tsx lines=695:726
+@source events title="Top-10 und typische Ereignisse je Schwelle" path=wasserstand_overwerder/config.py lines=140:174
 @source asset title="Karten-Asset overhaken.json (Gelände, Gebäude)" path=web/public/overhaken.json
+@source vereine title="Vereine: Umrisse und Ausschnitte" path=wasserstand_overwerder/config.py lines=300:447
+@source marken title="Marke je Verein (gelaendeCm)" path=web/src/vereine.ts lines=5:80
+@source vereinsdoc title="INUNDATION.md: Weitere Vereine" path=docs/INUNDATION.md lines=273:313
 
 ## Was rechnet Python einmal, was der Browser je Zeitpunkt? {#ablauf}
 
@@ -29,7 +32,7 @@ Die Karte vergleicht für jede 2-m-Zelle den Wasserstand am Pegel Over mit der *
 | dgm | Gelände DGM1 + Flussbett | external | python |
 | spill | Überlaufhöhe je Zelle | backend | python |
 | travel | Fließzeit je Zelle | backend | python |
-| asset | overhaken.json | database | python |
+| asset | Asset je Verein | database | python |
 | level | Wasserstand Over | external | browser |
 | rise | Auflauf mit Bodenspeicher | backend | browser |
 | fall | Ablauf und Stauwasser | backend | browser |
@@ -65,7 +68,7 @@ Werte der Tabelle sind ein Beispiel. Gerechnet wird mit morphologischer Rekonstr
 
 @image path=karte-sturmflut.jpg alt="Overhaken-Karte bei 907 cm am Pegel Over: Kolonie weitgehend überflutet, einige Parzellen und der Hauptdeich trocken" caption="Karte bei 907 cm über PNP am Pegel Over (Demo-Sturmflut, synthetisch). Blau = Wassertiefe, dunkler = tiefer; Hütten mit Wasser sind blau umrandet."
 
-## Ab welchem Wasserstand wird die Kolonie nass? {#schwellen}
+## Ab welchem Wasserstand wird Overhaken nass? {#schwellen}
 
 @chart type=line data=ueberflutung_nass.csv x=over_cm y="Fläche nass" unit=% title="Anteil der Landfläche im Kolonie-Ausschnitt (5,3 ha) mit Überlaufhöhe unter dem Wasserstand, je Stand am Pegel Over (cm über PNP); Badewanne ohne Boden und Fließzeit"
 
@@ -79,6 +82,28 @@ Werte der Tabelle sind ein Beispiel. Gerechnet wird mit morphologischer Rekonstr
 
 Unter 840 cm füllen sich nur Ufer, Priel und tiefe Mulden. Die niedrigsten Hütten liegen bei 3,34 m NHN, also 844 cm über PNP. Zwischen 860 und 900 cm steigt die nasse Fläche von 46 auf 77 %. Ausgewertet aus dem eingecheckten Karten-Asset.[](source:asset)
 
+## Welche Vereine zeigt die Karte? {#vereine}
+
+Über der Karte lässt sich der Verein wählen; Standard ist Overhaken. Jeder Verein hat ein eigenes Karten-Asset, das erst bei der Auswahl lädt. Die Rechnung ist überall gleich.[](source:vereine) Wasserstände der Tabelle in cm über PNP am Pegel Over.
+
+| Verein | Wasser auf Gelände ab | Erstes Gebäude nass ab |
+| --- | --- | --- |
+| [Freizeit-, Sport- und Gartenverein Overhaken](https://aaronspring.github.io/wasserstandvorhersage_overwerder/?verein=overhaken), 37 Gebäude | 834 cm | 844 cm |
+| [Sport- und Freizeitverein Overhaken](https://aaronspring.github.io/wasserstandvorhersage_overwerder/?verein=sport-freizeit-overhaken), 57 Gebäude | 856 cm | 854 cm |
+| [Strandvereinigung Overwärder](https://aaronspring.github.io/wasserstandvorhersage_overwerder/?verein=strandvereinigung), 131 Gebäude | 762 cm | 759 cm |
+| [FWV Vorwärts](https://aaronspring.github.io/wasserstandvorhersage_overwerder/?verein=fwv-vorwaerts), 120 Gebäude | 805 cm | 781 cm |
+| [AWV 09](https://aaronspring.github.io/wasserstandvorhersage_overwerder/?verein=awv-09), 150 Gebäude | 825 cm | 756 cm |
+| [Alle Vereine](https://aaronspring.github.io/wasserstandvorhersage_overwerder/?verein=all), 495 Gebäude | keine Marke | – |
+
+Die Linie **Wasser auf Gelände** im Diagramm richtet sich nach dem gewählten Verein. Maßstab ist Overhaken: Bei 834 cm sind dort 18 % der Landfläche im Umriss erreicht. Für die anderen Vereine ist es der Stand mit demselben Anteil.[](source:marken)
+
+- Ein Link verbindet Verein und Flut, zum Beispiel [AWV 09 bei Xaver](https://aaronspring.github.io/wasserstandvorhersage_overwerder/?verein=awv-09#flut=2013-xaver).
+- **Alle Vereine** rechnet auf einem 4-m-Raster statt 2 m.
+- Hüttennummern außerhalb von Overhaken stammen aus OpenStreetMap; für den AWV 09 gibt es dort keine.[](source:vereinsdoc)
+
+@callout level=warning title="Geschätzte Umrisse"
+| Außer bei Overhaken sind die Umrisse aus Luftbild, Hüttennummern und Vereins-Webseiten geschätzt. Die Marken sind Modellwerte und nicht mit Beobachtungen der Vereine abgeglichen. |
+
 ## Wie sah eine echte Sturmflut aus? {#vergangene-fluten}
 
 Ein Klick im Diagramm auf die Linie **Wasser auf Gelände**, eine **Sturmflut-Stufe** oder eine **Top-10-Sturmflut** spielt ein gemessenes Ereignis ab. Die Karte rechnet dabei genauso wie für die Vorhersage, nur mit der Over-Messkurve des Ereignisses.[](source:anim)
@@ -88,11 +113,13 @@ Ein Klick im Diagramm auf die Linie **Wasser auf Gelände**, eine **Sturmflut-St
 - Ein Klick auf die Karte oder **Anhalten** stoppt die Animation, ein weiterer Klick spielt weiter. **Zurück zur Vorhersage** beendet sie und stellt Diagramm, Legende und Karte wie beim Start der App wieder her.
 - Die Kurve beginnt 72 h vor dem Scheitel, damit Vortiden, Bodenspeicher und Stauwasser schon stimmen, wenn die Animation einsetzt.
 
+Die Linie **Wasser auf Gelände** ist nur anklickbar, wenn das Ereignis die Marke des Vereins erreicht; beim Sport- und Freizeitverein (856 cm) ist das nicht der Fall.
+
 Je Schwelle steht ein benannter Sturm, dessen Scheitel am Pegel Over knapp über der Schwelle lag.[](source:events)
 
 | Linie im Diagramm | Ereignis | Scheitel am Pegel Over | Link |
 | --- | --- | --- | --- |
-| Wasser auf Gelände (834 cm) | 2018-Friederike | 845 cm | [abspielen](https://aaronspring.github.io/wasserstandvorhersage_overwerder/#flut=wasser-auf-gelaende) |
+| Wasser auf Gelände (Overhaken, 834 cm) | 2018-Friederike | 845 cm | [abspielen](https://aaronspring.github.io/wasserstandvorhersage_overwerder/#flut=wasser-auf-gelaende) |
 | Sturmflut (888 cm) | 2024-Jitka | 912 cm | [abspielen](https://aaronspring.github.io/wasserstandvorhersage_overwerder/#flut=sturmflut) |
 | schwere Sturmflut (979 cm) | 2020-Sabine | 996 cm | [abspielen](https://aaronspring.github.io/wasserstandvorhersage_overwerder/#flut=schwere-sturmflut) |
 | sehr schwere Sturmflut (1069 cm) | 2022-Zeynep | 1110 cm | [abspielen](https://aaronspring.github.io/wasserstandvorhersage_overwerder/#flut=sehr-schwere-sturmflut) |
