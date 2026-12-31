@@ -586,7 +586,7 @@ body {
 
 @media (min-width: 1100px) {
   .chart-map {
-    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
     align-items: stretch;
   }
 
