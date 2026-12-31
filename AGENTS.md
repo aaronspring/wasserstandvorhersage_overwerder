@@ -35,6 +35,7 @@ analyse_sturmfluten.py CLI: Sturmflut-EDA (Haeufigkeit/Saison/Trend) -> docs/stu
 export_web.py     CLI: erzeugt web/public/data.json (BSH + PEGELONLINE) fuers Frontend
 alert_issues.py   CLI: liest data.json, legt/aktualisiert Ueberflutungs-Issues (GitHub)
 inundation.py     CLI: Gelaende-Asset der Overhaken-Karte -> web/public/overhaken.json
+huetten_tiefe.py  CLI: Wassertiefe je Huette bei gegebenem Pegelstand (netzfrei, aus overhaken.json)
 update_recent_surges.py CLI: letzte 5 Sturmfluten -> docs/LETZTE_STURMFLUTEN.md + surge_events.json
 .claude/skills/update-sturmfluten/  Skill: Top 10 und letzte 5 nach einer Sturmflut aktualisieren
 build_history.py  CLI: voller Backfill des jaehrl. Parquet-Archivs (einmalig)
@@ -253,6 +254,12 @@ cd web && npm run dev                    # Frontend lokal (data.json vorher erze
   `web/public/overhaken.json` (2-m-Raster, Over-PNP -5,098 m) und
   `overhaken_dop.jpg`. Nach Aenderung von `config.INUNDATION_*`, `SOIL_*`,
   `OVERHAKEN_BBOX` oder `DOP_*` mit `inundation.py` neu erzeugen.
+- **3D-Ansicht:** Standard der Karte (ohne WebGL 2D), `web/src/Map3D.tsx`
+  (three.js, lazy geladen), gleiche Wasserrechnung wie 2D (`cellWater`). Start bei
+  1x; "3× Höhe" ueberhoeht nur Gelaende und Wasser, nicht die Gebaeude. Gebaeude aus
+  den LoD2-Flaechen `walls`/`roof` im Asset (`buildings.surfaces`); fehlen sie (nur
+  136), Platzhalter-Satteldach auf dem echten Grundriss. Startausschnitt fuer 2D und
+  3D: `HOME` in `web/src/useZoom.ts` (Huetten und Elbstrand im Bild).
 - Sprache: Doku/CLI-Ausgaben auf Deutsch, Bezeichner im Code auf Englisch.
 
 ## Tests vor dem Commit
