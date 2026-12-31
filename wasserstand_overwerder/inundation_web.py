@@ -147,6 +147,13 @@ def build_asset(
                         round(float(r.spill_m), 2) if np.isfinite(r.spill_m) else None
                     ),
                     "ring": np.round(fp - [ext[0], ext[1]], 1).tolist(),
+                    **{
+                        k: [
+                            np.round(f - [ext[0], ext[1], 0.0], 2).tolist()
+                            for f in getattr(r, k, [])
+                        ]
+                        for k in ("walls", "roof")
+                    },
                 }
             )
     return asset

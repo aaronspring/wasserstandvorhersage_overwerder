@@ -1,11 +1,15 @@
 // Auswaehlbare Vereine der Karte. `key` = Dateiname des Assets (<key>.json, aus
 // config.VEREINE) und URL-Parameter (?verein=<key>); der erste ist der Standard
 // und steht nicht in der URL.
+import type { Home } from "./useZoom";
+
 export interface Verein {
   key: string;
   name: string;
   /** Kurzname fuer die Kartenueberschrift. */
   short: string;
+  /** Startausschnitt: Huetten des Vereins im Bild. */
+  home: Home;
   /** Umriss geschaetzt (Luftbild, OSM), nicht vom Verein bestaetigt. */
   approx?: boolean;
   /** Huettennummern stammen aus OpenStreetMap. */
@@ -17,11 +21,13 @@ export const VEREINE: Verein[] = [
     key: "overhaken",
     name: "Freizeit-, Sport- und Gartenverein Overhaken e. V.",
     short: "Overhaken",
+    home: { k: 1.55, cx: 0.42, cy: 0.532 },
   },
   {
     key: "sport-freizeit-overhaken",
     name: "Sport- und Freizeitverein Overhaken",
     short: "Sport- und Freizeitverein Overhaken",
+    home: { k: 1.25, cx: 0.61, cy: 0.536 },
     approx: true,
     osm: true,
   },
@@ -29,6 +35,7 @@ export const VEREINE: Verein[] = [
     key: "strandvereinigung",
     name: "Strandvereinigung Overwärder von 1925 e. V.",
     short: "Strandvereinigung Overwärder",
+    home: { k: 1.15, cx: 0.59, cy: 0.524 },
     approx: true,
     osm: true,
   },
@@ -36,6 +43,7 @@ export const VEREINE: Verein[] = [
     key: "fwv-vorwaerts",
     name: "Freier Wassersport-Verein „Vorwärts“ Hamburg e. V.",
     short: "FWV Vorwärts",
+    home: { k: 1.25, cx: 0.52, cy: 0.517 },
     approx: true,
     osm: true,
   },
@@ -43,6 +51,7 @@ export const VEREINE: Verein[] = [
     key: "awv-09",
     name: "Arbeiter-Wassersport-Verein 09 (AWV 09)",
     short: "AWV 09",
+    home: { k: 1.05, cx: 0.51, cy: 0.5 },
     approx: true,
   },
 ];

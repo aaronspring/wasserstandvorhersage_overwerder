@@ -95,3 +95,27 @@ def test_vereine_assets_und_web_liste_passen_zusammen():
         assert len(nummern) == len(set(nummern)), key  # sonst Umriss falsch
         for b in asset["buildings"]:  # ganz im Kartenausschnitt
             assert all(0 <= x <= 540 and 0 <= y <= 420 for x, y in b["ring"])
+
+
+def test_parse_lod2_reads_walls_and_roof(tmp_path):
+    def surface(kind, pos):
+        return (
+            f"<bldg:boundedBy><bldg:{kind}><gml:Polygon><gml:exterior>"
+            f"<gml:LinearRing><gml:posList>{pos}</gml:posList></gml:LinearRing>"
+            f"</gml:exterior></gml:Polygon></bldg:{kind}></bldg:boundedBy>"
+        )
+
+    ground = "0 0 4 4 0 4 4 3 4 0 3 4 0 0 4"
+    p = tmp_path / "t.gml"
+    p.write_text(
+        '<root xmlns:bldg="http://www.opengis.net/citygml/building/1.0" '
+        'xmlns:gml="http://www.opengis.net/gml"><bldg:Building gml:id="A">'
+        + surface("GroundSurface", ground)
+        + surface("WallSurface", "0 0 4 4 0 4 4 0 6 0 0 6 0 0 4")
+        + surface("RoofSurface", "0 0 6 4 0 6 4 3 7 0 3 7 0 0 6")
+        + "</bldg:Building></root>"
+    )
+    row = buildings.parse_lod2([p]).iloc[0]
+    assert row["base_m"] == 4.0
+    assert [f.shape for f in row["walls"]] == [(4, 3)]
+    assert row["roof"][0][:, 2].tolist() == [6, 6, 7, 7]

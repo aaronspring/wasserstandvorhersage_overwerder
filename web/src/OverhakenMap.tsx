@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 
 import PlayButton from "./PlayButton";
 import {
@@ -14,10 +14,12 @@ import { FLOOD_HALF_MS, findEvent, useEvents, type Events, type SurgeEvent } fro
 import { MAX_ZOOM, useZoom } from "./useZoom";
 import { fmtDateShort, fmtTime, fmtWeekday } from "./format";
 import type { Payload, Point } from "./types";
+import type { CellWater, Controls3D, Pick3D } from "./Map3D";
 import InfoMenu, { EXPLAINERS } from "./InfoMenu";
 import { VEREINE, vereinFromUrl, vereinToUrl, type Verein } from "./vereine";
 
-// Karte der Kolonie Overhaken (bzw. des gewaehlten Vereins, `vereine.ts`) zum per Klick fixierten Zeitpunkt (sonst
+// Karte der Kolonie Overhaken (bzw. des gewaehlten Vereins, `vereine.ts`)
+// zum per Klick fixierten Zeitpunkt (sonst
 // Mauszeiger im Chart, sonst "jetzt"). Zelle nass, sobald das laufende Maximum des
 // Wasserstands ihre Ueberlaufhoehe erreicht; Spiegel = max(Wasserstand,
 // Ueberlaufhoehe - Versickerung seit dem letzten Kontakt zum Strom), Tiefe =
@@ -27,6 +29,31 @@ import { VEREINE, vereinFromUrl, vereinToUrl, type Verein } from "./vereine";
 // erst, wenn der Anstieg die Versickerung uebersteigt (Bodenspeicher, `pondFn`).
 // Gelaende-Asset aus `inundation.py` (web/public/<verein>.json),
 // Methodik in docs/INUNDATION.md.
+
+// three.js als eigenes Paket, damit Diagramm und Vorhersage nicht darauf warten.
+const Map3D = lazy(() => import("./Map3D"));
+
+/** Scheitert 3D (Paket nicht geladen, Grafikfehler), bleibt die Seite stehen. */
+class Fallback2D extends Component<{ onFail: () => void; children: ReactNode }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch() {
+    this.props.onFail();
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
+/** 3D ist Standard; ohne WebGL bleibt es bei der 2D-Karte. */
+const hasWebGL = () => {
+  const gl = document.createElement("canvas").getContext("webgl2");
+  gl?.getExtension("WEBGL_lose_context")?.loseContext(); // Kontexte sind knapp
+  return !!gl;
+};
+const EXAG = 3; // Ueberhoehung von Gelaende und Wasser in 3D
 
 // Animation: Scheitel -12 h ... +12 h in 10-min-Schritten, 144 Bilder in ~15 s,
 // dann von vorn.
@@ -47,6 +74,9 @@ interface Building {
   base_m: number;
   spill_m: number | null;
   ring: [number, number][];
+  /** LoD2-Flaechen [Ost, Nord, m NHN]; fehlen in aelteren Assets. */
+  walls?: [number, number, number][][];
+  roof?: [number, number, number][][];
 }
 
 interface Asset {
@@ -573,6 +603,8 @@ export default function OverhakenMap({
   const [grid, setGrid] = useState<Grid | null>(null);
   const [verein, setVerein] = useState(vereinFromUrl);
   const [failed, setFailed] = useState<Verein | null>(null);
+  const [threeD, setThreeD] = useState(hasWebGL);
+  const [exag, setExag] = useState(1); // 1x: Wasserhoehe an den Huetten stimmt
   const canvas = useRef<HTMLCanvasElement>(null);
   const frame = useRef<HTMLDivElement>(null);
   const cursor = useCursor();
@@ -699,9 +731,8 @@ export default function OverhakenMap({
 
   // Mauszeiger ueber der Karte: Position in % des Rahmens (fuer die Anzeige)
   // und in % der (gezoomten) Karte (ax/ay, fuer die Rasterzelle).
-  const [probe, setProbe] = useState<{ fx: number; fy: number; ax: number; ay: number } | null>(
-    null,
-  );
+  const [probe, setProbe] = useState<Pick3D | null>(null);
+  const controls3D = useRef<Controls3D | null>(null);
   const lv = level ? levelAt(level, when) : null;
   const drainCmH = (grid?.a.drain_m_per_h ?? 0) * 100;
   const soil = grid?.a.soil ?? null;
@@ -713,10 +744,44 @@ export default function OverhakenMap({
     [level, lv?.at, drainCmH, pond],
   );
 
-  const zoom = useZoom(frame, !!(grid && level && lv && water));
-  // Zurueck zur Vorhersage: ganze Karte wie beim Start.
-  useScenarioEnd(zoom.reset);
-  // Anderer Verein: ganzer Ausschnitt, Ablesung der alten Karte verwerfen.
+  // Wasser je Zelle fuer die 3D-Ansicht, gleiche Rechnung wie `paint`.
+  const cellWater = useCallback<CellWater>(
+    (i) => {
+      if (!grid || !water) return null;
+      const wa = water(grid.lag ? grid.lag[i] : 0);
+      const z = grid.z[i];
+      const sp = grid.spill[i];
+      const { nodata } = grid.a;
+      let depth: number | null = null;
+      if (grid.cls[i] === RIVER) depth = bedDepth(grid, i, wa);
+      else if (grid.cls[i] === LAND && sp !== nodata && wa.wet(sp, z)) depth = wa.surface(sp) - z;
+      return depth != null && depth >= 1 ? { surface: z + depth, depth } : null;
+    },
+    [grid, water],
+  );
+
+  const hasPhoto = !!grid?.a.photo;
+  const style: MapStyle = chosenStyle === "luftbild" && grid && !hasPhoto ? "hoehe" : chosenStyle;
+  // Boden fuer 3D: dieselbe Zeichnung wie 2D, nur trocken. Beim Luftbild ist das
+  // nur der Elbstrand, der Rest bleibt durchsichtig.
+  const groundMap = useMemo(() => {
+    if (!grid || !threeD) return null;
+    const c = document.createElement("canvas");
+    c.width = grid.a.width;
+    c.height = grid.a.height;
+    const dry: Water = { max: -1e4, surface: () => -1e4, wet: () => false, soaking: () => false };
+    paint(c.getContext("2d")!, grid, () => dry, false, style);
+    return c;
+  }, [grid, threeD, style]);
+
+  const zoom = useZoom(frame, !!(grid && level && lv && water), (grid?.verein ?? verein).home);
+  // Zurueck zur Vorhersage: Ausschnitt wie beim Start.
+  useScenarioEnd(() => {
+    zoom.reset();
+    controls3D.current?.reset();
+  });
+  // Anderer Verein: dessen Startausschnitt, Ablesung der alten Karte verwerfen.
+  // (Die 3D-Ansicht wird per `key` neu aufgebaut.)
   useEffect(() => {
     zoom.reset();
     setProbe(null);
@@ -724,16 +789,14 @@ export default function OverhakenMap({
 
   // Ohne Luftbild im Asset (WMS beim Erzeugen nicht erreichbar) waere der
   // Luftbild-Stil leer -> dann Hoehen zeigen.
-  const hasPhoto = !!grid?.a.photo;
-  const style: MapStyle = chosenStyle === "luftbild" && grid && !hasPhoto ? "hoehe" : chosenStyle;
 
   // Hoechstens einmal pro Bildschirmbild neu zeichnen (Hover feuert oefter).
   useEffect(() => {
     const ctx = canvas.current?.getContext("2d");
-    if (!ctx || !grid || !water) return;
+    if (threeD || !ctx || !grid || !water) return;
     const id = requestAnimationFrame(() => paint(ctx, grid, water, dark, style));
     return () => cancelAnimationFrame(id);
-  }, [grid, water, dark, style]);
+  }, [grid, water, dark, style, threeD]);
 
   const bldg = useMemo(() => {
     if (!grid || !level || !pond) return [];
@@ -816,9 +879,21 @@ export default function OverhakenMap({
       ? `${(-v.x / (fw * v.k)) * wm} ${(-v.y / (fh * v.k)) * hm} ${wm / v.k} ${hm / v.k}`
       : `0 0 ${wm} ${hm}`;
 
+  const bldgText = (b: (typeof bldg)[number], d: number | null) => [
+    `${!b.parzelle ? `Gebäude ${b.nr}` : /^\d/.test(b.parzelle) ? `${grid.verein.osm ? "Hütte" : "Parzelle"} ${b.parzelle}` : b.parzelle}` +
+      (b.address ? ` (${b.address})` : ""),
+    `Boden ${b.base_m.toFixed(2)} m NHN`,
+    d == null ? "trocken" : `Wasser ${Math.round(d)} cm über Boden`,
+    b.onset == null
+      ? "im Datenzeitraum nicht erreicht"
+      : `nass ab ${fmtDateShort(b.onset)} ${fmtTime(b.onset)} Uhr`,
+  ];
+
   // Wert an der Mausposition auf der Karte.
   let probeText: string[] | null = null;
-  if (probe) {
+  const hitBldg = probe?.alkisId ? bldg.findIndex((b) => b.alkis_id === probe.alkisId) : -1;
+  if (hitBldg >= 0) probeText = bldgText(bldg[hitBldg], status[hitBldg]);
+  else if (probe) {
     const col = Math.min(a.width - 1, Math.floor(probe.ax * a.width));
     const row = Math.min(a.height - 1, Math.floor(probe.ay * a.height));
     const i = row * a.width + col;
@@ -845,6 +920,29 @@ export default function OverhakenMap({
       if (grid.lag && sp !== a.nodata) probeText.push(`Fließzeit vom Strom ${lag} min`);
     }
   }
+
+  const clickToggle = (e: ReactMouseEvent) => {
+    const d = downAt.current;
+    if (!scen || !d || (e.target as Element).closest("button")) return;
+    if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5) toggleRunning();
+  };
+
+  const probeBox = probe && probeText && (
+      <div
+        className={`map-probe${probe.fx > 0.6 ? " left" : ""}`}
+        style={{ left: `${probe.fx * 100}%`, top: `${probe.fy * 100}%` }}
+      >
+        {probeText.map((t, k) => (
+          <div key={k} className={k ? "muted" : undefined}>
+            {t}
+          </div>
+        ))}
+      </div>
+    );
+
+  const photoBadge = style === "luftbild" && a.photo && (
+    <span className="map-badge">Luftbild {a.photo.credit.match(/\d{4}/)?.[0] ?? ""}</span>
+  );
 
   return (
     <section className="map-card">
@@ -898,6 +996,28 @@ export default function OverhakenMap({
               {m.label}
             </button>
           ))}
+          <button
+            type="button"
+            className={`chart-btn${threeD ? " on" : ""}`}
+            aria-pressed={threeD}
+            title="Gelände, Wasser und Gebäude räumlich"
+            onClick={() => {
+              setProbe(null);
+              setThreeD((x) => !x);
+            }}
+          >
+            3D
+          </button>
+          {threeD && (
+            <button
+              type="button"
+              className={`chart-btn${exag > 1 ? " on" : ""}`}
+              title="Gelände und Wasser überhöhen (Hütten bleiben in echter Höhe)"
+              onClick={() => setExag((x) => (x > 1 ? 1 : EXAG))}
+            >
+              {exag}× Höhe
+            </button>
+          )}
         </div>
         <dl className="map-stats">
           <div>
@@ -909,20 +1029,85 @@ export default function OverhakenMap({
           </div>
         </dl>
       </div>
+      {threeD && (
+        <div
+          className="map-frame map-frame-3d"
+          onPointerDown={(e) => {
+            downAt.current = { x: e.clientX, y: e.clientY };
+          }}
+          onClick={clickToggle}
+        >
+          <Fallback2D onFail={() => setThreeD(false)}>
+          <Suspense fallback={<p className="status">Lade 3D-Ansicht …</p>}>
+            <Map3D
+              key={grid.verein.key}
+              name={grid.verein.short}
+              home={grid.verein.home}
+              width={a.width}
+              height={a.height}
+              cell={a.cell_m}
+              z={grid.z}
+              nodata={a.nodata}
+              buildings={a.buildings}
+              labels={a.labels}
+              photoUrl={
+                style === "luftbild" && a.photo
+                  ? `${import.meta.env.BASE_URL}${a.photo.file}`
+                  : null
+              }
+              groundMap={groundMap}
+              exag={exag}
+              controls={controls3D}
+              onPick={setProbe}
+              cellWater={cellWater}
+              levelCm={lv.now}
+              color={depthRgb}
+              dark={dark}
+            />
+          </Suspense>
+          </Fallback2D>
+          <div className="map-zoom">
+            <button
+              type="button"
+              className="chart-btn"
+              aria-label="Hineinzoomen"
+              onClick={() => controls3D.current?.zoomBy(1.6)}
+            >
+              +
+            </button>
+            <button
+              type="button"
+              className="chart-btn"
+              aria-label="Herauszoomen"
+              onClick={() => controls3D.current?.zoomBy(1 / 1.6)}
+            >
+              −
+            </button>
+            <button
+              type="button"
+              className="chart-btn"
+              aria-label="Startausschnitt"
+              title="Startausschnitt"
+              onClick={() => controls3D.current?.reset()}
+            >
+              ⤢
+            </button>
+          </div>
+          {photoBadge}
+          {probeBox}
+        </div>
+      )}
       <div
         ref={frame}
+        hidden={threeD}
         className={`map-frame${zoomed ? " zoomed" : ""}`}
-        style={{ aspectRatio: `${wm} / ${hm}`, touchAction: zoomed ? "none" : "pan-y" }}
+        style={{ aspectRatio: `${wm} / ${hm}`, touchAction: zoom.moved && zoomed ? "none" : "pan-y" }}
         {...zoom.handlers}
         onPointerDown={(e) => {
           downAt.current = { x: e.clientX, y: e.clientY };
           zoom.handlers.onPointerDown(e);
         }}
-        onClick={(e) => {
-          const d = downAt.current;
-          if (!scen || !d || (e.target as Element).closest("button")) return;
-          if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5) toggleRunning();
-        }}
+        onClick={clickToggle}
         onMouseMove={(e) => {
           const r = e.currentTarget.getBoundingClientRect();
           const px = e.clientX - r.left;
@@ -960,15 +1145,7 @@ export default function OverhakenMap({
                   style={d == null ? undefined : { fill: css(depthRgb(d + 60)) }}
                 >
                   <title>
-                    {`${!b.parzelle ? `Gebäude ${b.nr}` : /^\d/.test(b.parzelle) ? `${grid.verein.osm ? "Hütte" : "Parzelle"} ${b.parzelle}` : b.parzelle}` +
-                      `${b.address ? ` (${b.address})` : ""}\n` +
-                      `Boden ${b.base_m.toFixed(2)} m NHN\n` +
-                      (d == null
-                        ? "trocken"
-                        : `Wasser ${Math.round(d)} cm über Boden`) +
-                      (b.onset == null
-                        ? "\nim Datenzeitraum nicht erreicht"
-                        : `\nnass ab ${fmtDateShort(b.onset)} ${fmtTime(b.onset)} Uhr`)}
+                    {bldgText(b, d).join("\n")}
                   </title>
                 </polygon>
               );
@@ -1018,35 +1195,20 @@ export default function OverhakenMap({
           >
             −
           </button>
-          {zoomed && (
+          {zoom.moved && (
             <button
               type="button"
               className="chart-btn"
-              aria-label="Ganze Karte"
-              title="Ganze Karte"
+              aria-label="Startausschnitt"
+              title="Startausschnitt"
               onClick={zoom.reset}
             >
               ⤢
             </button>
           )}
         </div>
-        {style === "luftbild" && a.photo && (
-          <span className="map-badge">
-            Luftbild {a.photo.credit.match(/\d{4}/)?.[0] ?? ""}
-          </span>
-        )}
-        {probe && probeText && (
-          <div
-            className={`map-probe${probe.fx > 0.6 ? " left" : ""}`}
-            style={{ left: `${probe.fx * 100}%`, top: `${probe.fy * 100}%` }}
-          >
-            {probeText.map((t, k) => (
-              <div key={k} className={k ? "muted" : undefined}>
-                {t}
-              </div>
-            ))}
-          </div>
-        )}
+        {photoBadge}
+        {probeBox}
       </div>
       {grid.verein.approx && (
         <p className="map-note">
@@ -1071,6 +1233,12 @@ export default function OverhakenMap({
           Mit der Maus über das Diagramm fahren; ein Klick fixiert den
           Zeitpunkt (nächster Klick löst ihn), dann zeigt die Maus auf der Karte die
           Wassertiefe.
+          <br />
+          3D: Hüttenformen aus dem amtlichen Gebäudemodell{" "}
+          <a href="https://suche.transparenz.hamburg.de/dataset/3d-gebaeudemodell-lod2-de-hamburg2" target="_blank" rel="noreferrer">
+            LoD2-DE
+          </a>{" "}
+          (Parzelle 136 geschätzt). „3× Höhe“ überhöht nur Gelände und Wasser.
           <br />
           Annahme: Wasser
           fließt mit {String(a.flow_m_s ?? 0).replace(".", ",")} m/s vom Strom über schon

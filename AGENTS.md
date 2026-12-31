@@ -35,6 +35,7 @@ analyse_sturmfluten.py CLI: Sturmflut-EDA (Haeufigkeit/Saison/Trend) -> docs/stu
 export_web.py     CLI: erzeugt web/public/data.json (BSH + PEGELONLINE) fuers Frontend
 alert_issues.py   CLI: liest data.json, legt/aktualisiert Ueberflutungs-Issues (GitHub)
 inundation.py     CLI: Gelaende-Asset je Verein -> web/public/<verein>.json
+huetten_tiefe.py  CLI: Wassertiefe je Huette bei gegebenem Pegelstand (netzfrei, aus overhaken.json)
 update_recent_surges.py CLI: letzte 5 Sturmfluten -> docs/LETZTE_STURMFLUTEN.md + surge_events.json
 .claude/skills/update-sturmfluten/  Skill: Top 10 und letzte 5 nach einer Sturmflut aktualisieren
 build_history.py  CLI: voller Backfill des jaehrl. Parquet-Archivs (einmalig)
@@ -260,6 +261,12 @@ cd web && npm run dev                    # Frontend lokal (data.json vorher erze
   ist Overhaken, ohne Parameter. Die Umrisse der anderen Vereine sind geschaetzt.
   Huettennummern dort aus OSM (`osm_huettennummern.json`, ODbL): ALKIS-Kennung ->
   Nummer, einmalig zugeordnet und von Hand pflegbar; AWV 09 hat in OSM keine.
+- **3D-Ansicht:** Standard der Karte (ohne WebGL 2D), `web/src/Map3D.tsx`
+  (three.js, lazy geladen), gleiche Wasserrechnung wie 2D (`cellWater`). Start bei
+  1x; "3× Höhe" ueberhoeht nur Gelaende und Wasser, nicht die Gebaeude. Gebaeude aus
+  den LoD2-Flaechen `walls`/`roof` im Asset (`buildings.surfaces`); fehlen sie (nur
+  136), Platzhalter-Satteldach auf dem echten Grundriss. Startausschnitt fuer 2D und
+  3D: `home` je Verein in `web/src/vereine.ts` (Huetten im Bild).
 - Sprache: Doku/CLI-Ausgaben auf Deutsch, Bezeichner im Code auf Englisch.
 
 ## Tests vor dem Commit
