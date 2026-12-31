@@ -181,6 +181,35 @@ body {
   cursor: pointer;
 }
 
+.play-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.chart-play {
+  color: #fff;
+  background: #2a78d6;
+  border-color: #2a78d6;
+}
+
+.play-btn.chart-play:hover {
+  color: #fff;
+  filter: brightness(1.1);
+}
+
+/* Schmales Display: nur das Symbol, damit die Button-Leiste einzeilig bleibt. */
+@media (max-width: 520px) {
+  .chart-play {
+    min-width: 34px;
+    justify-content: center;
+  }
+
+  .chart-play .play-text {
+    display: none;
+  }
+}
+
 .chart-btn:hover {
   color: var(--ink);
 }

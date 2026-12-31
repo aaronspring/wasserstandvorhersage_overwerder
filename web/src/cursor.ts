@@ -35,22 +35,34 @@ export interface Cursor {
   hover: number | null;
   pinned: number | null;
   scenario: Scenario | null;
+  /** Replay laeuft (false: angehalten); startet je Szenario immer abspielend. */
+  playing: boolean;
   /** Zeitpunkt der Flut-Animation der Karte (ms), sonst null. */
   anim: number | null;
 }
 
-let state: Cursor = { hover: null, pinned: null, scenario: fromHash(), anim: null };
+let state: Cursor = {
+  hover: null,
+  pinned: null,
+  scenario: fromHash(),
+  playing: true,
+  anim: null,
+};
 const listeners = new Set<() => void>();
 
 export function setCursor(patch: Partial<Cursor>): void {
   const next = { ...state, ...patch };
   // Die Ablese-Linie gehoert zum alten Zeitraum: beim Szenario-Wechsel im selben
   // Schritt loesen, sonst zeigt die Karte kurz die alte Zeit auf der neuen Kurve.
-  if (!sameScenario(next.scenario, state.scenario)) next.pinned = null;
+  if (!sameScenario(next.scenario, state.scenario)) {
+    next.pinned = null;
+    next.playing = true;
+  }
   if (
     next.hover === state.hover &&
     next.pinned === state.pinned &&
     next.scenario === state.scenario &&
+    next.playing === state.playing &&
     next.anim === state.anim
   )
     return;
@@ -87,6 +99,18 @@ export function useScenario(): Scenario | null {
 
 // Link mit anderem #flut=... in einem schon offenen Tab: ohne Reload nachziehen.
 window.addEventListener("hashchange", () => setCursor({ scenario: fromHash() }));
+
+/** Replay laeuft: nicht angehalten und kein Zeitpunkt per Klick fixiert. */
+const isRunning = () => state.playing && state.pinned == null;
+
+export function useRunning(): boolean {
+  return useSyncExternalStore(subscribe, isRunning);
+}
+
+/** Replay anhalten bzw. (ab dem fixierten Zeitpunkt) weiterspielen. */
+export function toggleRunning(): void {
+  setCursor(isRunning() ? { playing: false } : { playing: true, pinned: null });
+}
 
 /** Nur die fixierte Ablese-Linie. */
 export function usePinned(): number | null {

@@ -1,6 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { setCursor, slug, useCursor, useScenarioEnd, type Scenario } from "./cursor";
+import PlayButton from "./PlayButton";
+import {
+  setCursor,
+  slug,
+  toggleRunning,
+  useCursor,
+  useRunning,
+  useScenarioEnd,
+  type Scenario,
+} from "./cursor";
 import { FLOOD_HALF_MS, findEvent, useEvents, type Events, type SurgeEvent } from "./events";
 import { MAX_ZOOM, useZoom } from "./useZoom";
 import { fmtDateShort, fmtTime, fmtWeekday } from "./format";
@@ -624,28 +633,19 @@ export default function OverhakenMap({
   // Animationszeitpunkt samt Ereignis (Scheitel), damit beim Wechsel kein Bild
   // mit der Zeit des alten Ereignisses auf der neuen Kurve entsteht.
   const [anim, setAnim] = useState<{ peak: number; t: number } | null>(null);
-  const [playing, setPlaying] = useState(true);
-  useEffect(() => {
-    // Bei reduzierter Bewegung angehalten starten (Abspielen per Button).
-    setPlaying(!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
-  }, [scen]);
   // Klick in die Kurve waehrend des Replays: Karte springt auf den Zeitpunkt der
   // Ablese-Linie und haelt dort an.
   const pinT =
     scen && cursor.pinned != null && Math.abs(cursor.pinned - scen.peak) <= ANIM_HALF_MS
       ? cursor.pinned
       : null;
-  const running = playing && pinT == null;
+  const running = useRunning();
   useEffect(() => {
     if (!scen || pinT == null) return;
     // Nach dem Loesen der Linie ab hier weiterspielen.
     setAnim({ peak: scen.peak, t: pinT });
-    setPlaying(true);
+    setCursor({ playing: true });
   }, [scen, pinT]);
-  const togglePlaying = () => {
-    if (pinT != null) setCursor({ pinned: null });
-    else setPlaying((p) => !p);
-  };
   useEffect(() => {
     if (!scen || !running) return;
     const lo = scen.peak - ANIM_HALF_MS;
@@ -816,15 +816,7 @@ export default function OverhakenMap({
             {scen ? (
               <>
                 {fmtDateYear(lv.at)} Uhr · {Math.round(overCm)} cm · Messung{" "}
-                <button
-                  type="button"
-                  className="chart-btn map-back"
-                  aria-pressed={!running}
-                  title="Auch per Klick auf die Karte"
-                  onClick={togglePlaying}
-                >
-                  {running ? "Anhalten" : "Abspielen"}
-                </button>
+                <PlayButton className="map-back" title="Auch per Klick auf die Karte" />
                 <button
                   type="button"
                   className="chart-btn map-back"
@@ -880,7 +872,7 @@ export default function OverhakenMap({
         onClick={(e) => {
           const d = downAt.current;
           if (!scen || !d || (e.target as Element).closest("button")) return;
-          if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5) togglePlaying();
+          if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5) toggleRunning();
         }}
         onMouseMove={(e) => {
           const r = e.currentTarget.getBoundingClientRect();
