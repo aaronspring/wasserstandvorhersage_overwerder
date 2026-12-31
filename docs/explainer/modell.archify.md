@@ -138,7 +138,7 @@ Für die 10 Zeiträume steht der Pegel Cranz anstelle von St. Pauli. Der Test nu
 
 ## Was ist umgesetzt, was ist offen? {#todo}
 
-- [x] Lücken über 30 min in den Messungen vor der Kalibrierung ausschließen.
-- [x] Bias getrennt nach Hoch- und Niedrigwasser korrigieren.
-- [ ] Gütekennzahlen der CI-Kalibrierung in `data.json` mitschreiben, damit eine Verfälschung auffällt.
-- [ ] Eine Sturmflut-Phase separat kalibrieren, sobald eine im 31-Tage-Fenster liegt.
+- **Umgesetzt:** Lücken über 30 min in den Messungen vor der Kalibrierung ausschließen.
+- **Umgesetzt:** Bias getrennt nach Hoch- und Niedrigwasser korrigieren.
+- **Offen:** Gütekennzahlen der CI-Kalibrierung in `data.json` mitschreiben, damit eine Verfälschung auffällt.
+- **Offen:** Eine Sturmflut-Phase separat kalibrieren, sobald eine im 31-Tage-Fenster liegt.
