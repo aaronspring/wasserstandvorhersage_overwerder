@@ -104,7 +104,7 @@ Die Sturmflut-Schwellen gelten am Pegel St. Pauli. Die App übersetzt sie über 
 | Sehr schwere Sturmflut | 1069 |
 
 - Der Alarm nutzt immer 834 cm (Overhaken), auch wenn die Linie im Diagramm je Verein anders liegt.
-- Ein Issue pro Ereignis: Scheitel innerhalb von 36 h zählen als ein Sturm-Cluster.
+- Ein Issue pro Ereignis: Scheitel innerhalb von 48 h zählen als ein Sturm-Cluster.
 - Ändert sich die Stufe, kommentiert die Pipeline und taggt erneut.
 - Liegt der Scheitel nicht mehr auf dem Gelände oder ist vorbei, wird das Issue geschlossen.
 - Der Abgleich ist zustandslos: Der Zustand steht als Marker im Issue-Text.
