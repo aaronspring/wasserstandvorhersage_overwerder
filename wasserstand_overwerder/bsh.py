@@ -56,6 +56,7 @@ _FORECAST_HINTS = (
 NOWCAST_BLEND_MINUTES = 120.0
 
 _FORECAST_FIELD_HINTS = ("forecast", "vorhersage")
+_ASTRO_FIELD_HINTS = ("tidal", "astro")
 _MEASURE_FIELD_HINTS = ("measure", "mess", "observ", "beob")
 
 _TIME_KEY_HINTS = ("time", "date", "zeit", "stamp")
@@ -235,16 +236,18 @@ class BSHClient:
 
     # -- Vorhersage ----------------------------------------------------------
 
-    def forecast(self, station_key: str) -> pd.Series:
+    def forecast(self, station_key: str, astronomical: bool = False) -> pd.Series:
         """Kurvenvorhersage einer Station als Serie (cm ueber PNP, UTC-Index).
 
+        ``astronomical``: statt Messung/Vorhersage nur die astronomische
+        Vorausberechnung (``tidal_prediction``) derselben Kurve.
         ``attrs["bsh_run_at"]``: Zeitstempel der BSH-Vorhersage (ISO, UTC) oder None.
         """
         patterns = BSH_STATION_PATTERNS[station_key]
         errors: list[str] = []
         for cid in self._forecast_collections():
             try:
-                series = self._forecast_from_collection(cid, patterns)
+                series = self._forecast_from_collection(cid, patterns, astronomical)
             except requests.RequestException as e:
                 errors.append(f"{cid}: {e}")
                 continue
@@ -268,7 +271,7 @@ class BSHClient:
         return None
 
     def _forecast_from_collection(
-        self, cid: str, patterns: tuple[str, ...]
+        self, cid: str, patterns: tuple[str, ...], astronomical: bool = False
     ) -> pd.Series | None:
         samples = self.sample_features(cid, limit=5)
         if not samples:
@@ -302,10 +305,13 @@ class BSHClient:
             for f in feats:
                 p = f.get("properties", {})
                 if self._matches_station(p, patterns):
-                    series = self._parse_embedded(p.get(key, []))
+                    series = self._parse_embedded(p.get(key, []), astronomical)
                     if series is not None:
                         series.attrs["bsh_run_at"] = self._run_time(p)
                         return series
+            return None
+
+        if astronomical:  # nur in der eingebetteten Kurve (Variante A) erkennbar
             return None
 
         # Variante B: ein Feature pro Zeitschritt
@@ -377,7 +383,9 @@ class BSHClient:
         out = pd.concat([past, corrected])
         return out[~out.index.duplicated(keep="last")].sort_index()
 
-    def _parse_embedded(self, items: list[dict]) -> pd.Series | None:
+    def _parse_embedded(
+        self, items: list[dict], astronomical: bool = False
+    ) -> pd.Series | None:
         """Eingebettete Zeitreihe (Liste von Dicts) -> Serie.
 
         Das Zeit- und das Wertfeld koennen je Eintrag unterschiedlich belegt
@@ -400,6 +408,10 @@ class BSHClient:
         }
         if not cand:
             return None
+
+        if astronomical:
+            keys = [k for k in cand if any(h in k.lower() for h in _ASTRO_FIELD_HINTS)]
+            return self._series_from_fields(items, tkey, keys)
 
         # Getrennte Mess-/Vorhersagefelder -> Naht glaetten (Knick entfernen).
         meas_keys = [

@@ -104,6 +104,12 @@ def _mock_client() -> BSHClient:
     return c
 
 
+def test_astronomical_uses_only_tidal_prediction():
+    s = _mock_client().forecast("zollenspieker", astronomical=True)
+    assert len(s) == 36
+    assert set(s.values) == {500.0}
+
+
 def test_forecast_uses_dense_curve_not_extremes():
     c = _mock_client()
     s = c.forecast("zollenspieker")

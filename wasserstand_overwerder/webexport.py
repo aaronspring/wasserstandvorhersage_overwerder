@@ -109,6 +109,7 @@ def build_payload(
     over: pd.Series | None,
     up: pd.Series,
     down: pd.Series,
+    astro: pd.Series | None = None,
     reference_lines: dict[str, float] | None = None,
     gelaende_cm: float | None = None,
     gauge_zero_m_nhn: float | None = None,
@@ -119,7 +120,8 @@ def build_payload(
     """Baut das data.json-Dict.
 
     target: Vorhersage Overwerder; over: Messung Pegel Over (optional);
-    up/down: BSH-Vorhersagen Zollenspieker/St. Pauli. Alle in cm ueber PNP,
+    up/down: BSH-Vorhersagen Zollenspieker/St. Pauli; astro: astronomische Tide
+    Over (optional). Alle in cm ueber PNP,
     Index tz-aware UTC. now: Bezugszeitpunkt (tz-aware UTC). step_minutes:
     Zeitraster fuer die Ausgabe (0 = kein Rastern).
     """
@@ -130,6 +132,7 @@ def build_payload(
     series = {
         "overwerder": _pairs(target, window_start, step_minutes),
         "over": _pairs(over, window_start, step_minutes),
+        "astro": _pairs(astro, window_start, step_minutes),
         "zollenspieker": _pairs(up, window_start, step_minutes),
         "st_pauli": _pairs(down, window_start, step_minutes),
     }

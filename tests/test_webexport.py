@@ -138,11 +138,18 @@ def test_demo_inputs_offline():
         over=over,
         up=up,
         down=down,
+        astro=interpolate(up, down, Params()),
         reference_lines={"MThw": 746.0, "MTnw": 429.0},
         gauge_zero_m_nhn=-5.0,
         now=now,
     )
-    assert set(payload["series"]) == {"overwerder", "over", "zollenspieker", "st_pauli"}
+    assert set(payload["series"]) == {
+        "overwerder",
+        "over",
+        "astro",
+        "zollenspieker",
+        "st_pauli",
+    }
 
 
 def test_requires_tz_aware_now():
