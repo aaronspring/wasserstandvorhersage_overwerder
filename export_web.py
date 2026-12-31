@@ -65,6 +65,7 @@ def main() -> None:
         up, down, over = webexport.demo_inputs(
             now, params.frac, surge_cm=args.demo_surge_cm
         )
+        astro_up, astro_down, _ = webexport.demo_inputs(now, params.frac)
         past = {"over": over, "zollenspieker": up, "st_pauli": down}
         obs = {k: s[s.index <= now] for k, s in past.items()}
         refs: dict[str, float] = {"MThw": 746.0, "MTnw": 429.0}
@@ -76,6 +77,13 @@ def main() -> None:
         down = client.forecast("st_pauli")
         print(f"  Zollenspieker: {len(up)} Werte bis {up.index[-1]}")
         print(f"  St. Pauli:     {len(down)} Werte bis {down.index[-1]}")
+
+        astro_up = astro_down = None
+        try:  # optional: ohne astronomische Tide fehlt nur die Zusatzlinie
+            astro_up = client.forecast("zollenspieker", astronomical=True)
+            astro_down = client.forecast("st_pauli", astronomical=True)
+        except Exception as e:
+            print(f"::warning::Astronomische Tide nicht verfuegbar: {e!r}")
 
         obs = pegelonline.available_observations(
             ["over", "zollenspieker", "st_pauli"], start="P3D"
@@ -91,14 +99,22 @@ def main() -> None:
             gauge_zero = pegelonline.gauge_zero_m_nhn("over")  # i. d. R. -5.00
 
     target = model.interpolate(up, down, params)
+    astro = None
+    if astro_up is not None and astro_down is not None:
+        astro = model.interpolate(astro_up, astro_down, params)
     if args.bias_correct:
-        target, info = model.correct_bias(target, params, obs)
+        corrected, info = model.correct_bias(target, params, obs)
+        if astro is not None:
+            # Gleiche Korrektur je Zeitpunkt, sonst verfaelscht sie den Abstand.
+            astro = astro + (corrected - target)
+        target = corrected
         print(info)
     payload = webexport.build_payload(
         target=target,
         over=over,
         up=up,
         down=down,
+        astro=astro,
         reference_lines=refs,
         gelaende_cm=config.WASSER_AUF_GELAENDE_OVER_CM,
         gauge_zero_m_nhn=gauge_zero,

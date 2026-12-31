@@ -37,7 +37,8 @@ höchsten Sturmfluten seit 2000 mit Direktlinks:
 
 Eine schlanke Single-Page-App (`web/`) zeigt die letzten 36 h und die Vorhersage:
 Overwerder (hervorgehoben), Messpegel Over, sowie Zollenspieker und St. Pauli
-(grau, unterschiedlicher Linienstil), dazu senkrechte Marker (jetzt,
+(grau, unterschiedlicher Linienstil), per Legende einblendbar die astronomische
+Tide für Over (BSH-Vorausberechnung ohne aktuelles Wetter), dazu senkrechte Marker (jetzt,
 Vorhersagebeginn) und die Tide-Kennwerte MThw/MTnw als waagerechte Linien.
 
 Da GitHub Pages statisch ist, gibt es **kein Live-Backend**. Die Datendatei

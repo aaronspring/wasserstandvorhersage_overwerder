@@ -17,6 +17,9 @@ const DATA_URL = `${import.meta.env.BASE_URL}data.json`;
 // Kurven. Ab diesem Alter der data.json wird deshalb gewarnt.
 const STALE_MS = 6 * 3600 * 1000;
 
+// Astronomische Tide erst auf Klick in der Legende, sonst wird der Chart voll.
+const HIDDEN_DEFAULT: SeriesKey[] = ["astro"];
+
 export default function App() {
   const { colors, mode } = useTheme();
   const [data, setData] = useState<Payload | null>(null);
@@ -37,7 +40,7 @@ export default function App() {
     [data, verein],
   );
   // Über die Legende aus-/eingeblendete Serien.
-  const [hidden, setHidden] = useState<Set<SeriesKey>>(() => new Set());
+  const [hidden, setHidden] = useState<Set<SeriesKey>>(() => new Set(HIDDEN_DEFAULT));
   // Top-10-Sturmflut-Marken (per Button einblendbar; Default aus, da sie weit
   // ueber Normaltiden liegen und die Skala sonst stauchen).
   const [showSurges, setShowSurges] = useState(false);
@@ -46,7 +49,7 @@ export default function App() {
   const [showSturmflut, setShowSturmflut] = useState(false);
   // Zurueck zur Vorhersage (Flut-Modus beendet): Legende wie beim Start.
   useScenarioEnd(() => {
-    setHidden(new Set());
+    setHidden(new Set(HIDDEN_DEFAULT));
     setShowSurges(false);
     setShowSturmflut(false);
   });
@@ -325,7 +328,7 @@ export default function App() {
           {data && (
             <details className="chart-foot foot-details">
               <summary>Details</summary>
-              Legende antippen blendet Linien aus · „Top-10 Sturmfluten" zeigt die
+              Legende antippen blendet Linien ein und aus (z. B. die astronomische Tide) · „Top-10 Sturmfluten" zeigt die
               historischen Scheitel, „Sturmflut-Stufen" die BSH-Klassen · ins Diagramm
               tippen zeigt die Werte je Linie · ziehen zoomt hinein · Übersichtsleiste
               unten verschieben/aufziehen oder „Ganzer Zeitraum" zeigt die volle

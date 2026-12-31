@@ -1,6 +1,6 @@
 export type Point = [string, number];
 
-export type SeriesKey = "overwerder" | "over" | "zollenspieker" | "st_pauli";
+export type SeriesKey = "overwerder" | "over" | "astro" | "zollenspieker" | "st_pauli";
 
 export interface SurgeLine {
   rank: number;

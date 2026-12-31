@@ -51,6 +51,7 @@ export interface SeriesMeta {
 export const SERIES: SeriesMeta[] = [
   { key: "zollenspieker", label: "Zollenspieker (km 598,3)", color: (c) => c.gray, width: 1.4, dash: "6 4" },
   { key: "st_pauli", label: "St. Pauli (km 623,1)", color: (c) => c.gray, width: 1.4, dash: "1 5" },
+  { key: "astro", label: "Astronomische Tide (Over)", color: (c) => c.astro, width: 1.6, dash: "5 4" },
   { key: "over", label: "Over – Messung (km 605,3)", color: (c) => c.over, width: 1.6 },
   { key: "overwerder", label: "Overwerder – Vorhersage", color: (c) => c.overwerder, width: 2.6 },
 ];
@@ -902,7 +903,7 @@ export default function Chart({
   );
 }
 
-const OWN = new Set<SeriesKey>(["over", "overwerder"]);
+const OWN = new Set<SeriesKey>(["astro", "over", "overwerder"]);
 
 // Funktion statt Komponente: Recharts erkennt nur direkte <Line>-Kinder.
 const seriesLine = (m: SeriesMeta, colors: Colors) => (
