@@ -1,6 +1,6 @@
 // Info-Symbol: verlinkt eine statische Erklaerseite (web/public/explainer/*.html,
 // Archify, siehe docs/explainer/) im neuen Tab. Je eins am Seitentitel (App),
-// in der Vorhersage-Karte (Modell) und an der Overhaken-Karte (Ueberflutung).
+// in der Vorhersage-Karte (Modell) und neben der Vereinsauswahl (Ueberflutung).
 
 export interface Explainer {
   href: string;

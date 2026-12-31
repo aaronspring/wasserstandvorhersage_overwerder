@@ -98,7 +98,9 @@ export function useScenario(): Scenario | null {
 }
 
 // Link mit anderem #flut=... in einem schon offenen Tab: ohne Reload nachziehen.
-window.addEventListener("hashchange", () => setCursor({ scenario: fromHash() }));
+// Zurueck/Vor loest hashchange nicht aus, wenn sich auch ?verein aendert -> popstate.
+for (const ev of ["hashchange", "popstate"])
+  window.addEventListener(ev, () => setCursor({ scenario: fromHash() }));
 
 /** Replay laeuft: nicht angehalten und kein Zeitpunkt per Klick fixiert. */
 const isRunning = () => state.playing && state.pinned == null;

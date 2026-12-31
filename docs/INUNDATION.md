@@ -270,14 +270,56 @@ nach der Wassertiefe über der Bodenhöhe ein.
   Versickerung, Bodenparameter `soil`) und `web/public/overhaken_dop.jpg`. Beide sind eingecheckt, der
   Deploy braucht kein Python dafür.
 
+### Weitere Vereine
+
+Über der Karte lässt sich der Verein wählen, Standard ist Overhaken. Jeder
+Verein hat ein eigenes Asset (`<key>.json`, `<key>_dop.jpg`), das erst bei
+Auswahl lädt, und einen direkten Link:
+
+| Verein | Link | Gebäude | mit Nummer |
+|---|---|---|---|
+| Freizeit-, Sport- und Gartenverein Overhaken | `?verein=overhaken` oder ohne Parameter | 37 | 37 |
+| Sport- und Freizeitverein Overhaken | `?verein=sport-freizeit-overhaken` | 57 | 45 |
+| Strandvereinigung Overwärder | `?verein=strandvereinigung` | 131 | 127 |
+| FWV Vorwärts | `?verein=fwv-vorwaerts` | 120 | 114 |
+| AWV 09 | `?verein=awv-09` | 150 | 0 |
+| Alle Vereine | `?verein=all` | 495 | 323 |
+
+„Alle Vereine“ rechnet auf einem 4-m-Raster statt 2 m, damit das Asset klein
+bleibt; Überlaufhöhen stammen auch dort aus dem 1-m-Modell. Der Link lässt sich mit einer Flut kombinieren:
+`?verein=awv-09#flut=2013-xaver`. Außer bei Overhaken sind die Umrisse
+(`config.VEREINE`) nach Luftbild, OSM-Hüttennummern und Vereins-Webseiten
+geschätzt, und alle LoD2-Gebäude darin sind gezeigt, auch Schuppen und
+Vereinshäuser. Die Hüttennummern stammen aus OpenStreetMap
+(© OpenStreetMap-Mitwirkende, ODbL) und sind über die Lage den
+LoD2-Gebäuden zugeordnet (`osm_huettennummern.json`).
+
+**„Wasser auf Gelände“ je Verein:** Die Linie im Pegel-Diagramm gilt für den
+gewählten Verein. Maßstab ist Overhaken: Bei der Marke 834 cm (St. Pauli
+NN+3,0 m) sind im Modell 18 % der Landfläche im Umriss erreicht. Für die anderen
+Vereine ist es der Pegelstand, bei dem derselbe Anteil erreicht ist
+(`gelaendeCm` in `web/src/vereine.ts`):
+
+| Verein | Marke am Pegel Over | erstes Gebäude erreicht ab |
+|---|---|---|
+| Freizeit-, Sport- und Gartenverein Overhaken | 834 | 844 |
+| Sport- und Freizeitverein Overhaken | 856 | 854 |
+| Strandvereinigung Overwärder | 762 | 759 |
+| FWV Vorwärts | 805 | 781 |
+| AWV 09 | 825 | 756 |
+
+Das sind Modellwerte, abhängig von den geschätzten Umrissen und nicht mit
+Beobachtungen der Vereine abgeglichen. „Alle Vereine“ hat keine Marke. Der
+Überflutungs-Alarm (GitHub-Issues) nutzt weiter 834 cm.
+
 ## Asset erzeugen
 
 Nur nötig, wenn sich Ausschnitt oder Parameter in `config.py` ändern
-(`INUNDATION_*`, `SOIL_*`, `OVERHAKEN_BBOX`, `DOP_*`):
+(`INUNDATION_*`, `SOIL_*`, `OVERHAKEN_BBOX`, `VEREINE`, `DOP_*`):
 
 ```bash
 uv sync --extra gelaende
-uv run python inundation.py            # ~35 s, erster Lauf lädt ~35 MB Kacheln
+uv run python inundation.py            # einige Minuten, erster Lauf lädt ~35 MB Kacheln
 uv run python inundation.py --no-photo # ohne Luftbild-Download
 ```
 

@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Gelaende-Asset fuer die Overhaken-Karte der Web-App erzeugen.
+"""Gelaende-Assets fuer die Vereins-Karten der Web-App erzeugen.
 
 Laedt (einmalig, gecacht) die DGM1-Kacheln und LoD2-Gebaeude des LGV Hamburg
 sowie das Flussbett aus dem DGM-W 2022 der WSV,
 berechnet je Rasterzelle Ueberlaufhoehe und Fliessweg vom Strom und schreibt
-das statische Asset ``web/public/overhaken.json`` plus das Luftbild
-``web/public/overhaken_dop.jpg``. Die Web-App rechnet daraus die Wassertiefe
-fuer jeden Zeitpunkt selbst; noetig ist ein neuer Lauf nur, wenn sich
-Ausschnitt oder Parameter in ``config.py`` aendern.
+je Verein (``config.VEREINE``) das statische Asset ``web/public/<key>.json``
+plus das Luftbild ``web/public/<key>_dop.jpg``. Die Web-App rechnet daraus
+die Wassertiefe fuer jeden Zeitpunkt selbst; noetig ist ein neuer Lauf nur, wenn
+sich Ausschnitt oder Parameter in ``config.py`` aendern.
 
     uv sync --extra gelaende
     uv run python inundation.py
@@ -52,53 +52,77 @@ def main() -> None:
     spill = inundation.spill_elevation(terrain.z, source)
 
     print("LoD2-Gebaeude ...")
-    bldg = buildings.parse_lod2(buildings.fetch_lod2(config.INUNDATION_VIEW, args.lod2))
-    bldg = pd.concat(
+    tiles = {
+        t
+        for v in config.VEREINE.values()
+        for t in buildings.fetch_lod2(v["view"], args.lod2)
+    }
+    all_bldg = pd.concat(
         [
-            bldg,
+            buildings.parse_lod2(sorted(tiles)),
             buildings.manual_buildings(config.OVERHAKEN_MANUELLE_GEBAEUDE, terrain),
         ],
         ignore_index=True,
     )
-    bldg = buildings.add_spill(
-        buildings.select(bldg, config.OVERHAKEN_BBOX), terrain, spill
-    )
-    bldg = buildings.number_buildings(
-        bldg[bldg["spill_m"] < config.VORLAND_MAX_SPILL_M]
-    )
-    bldg = buildings.label_parzellen(bldg, config.OVERHAKEN_PARZELLEN)
-    missing = set(config.OVERHAKEN_PARZELLEN) - set(bldg["alkis_id"])
-    if missing:
-        print(f"  Hinweis: {len(missing)} Parzellen-Gebaeude fehlen in LoD2: {missing}")
-    print(f"  {len(bldg)} Gebaeude auf Parzellen der Kolonie")
+    osm = buildings.osm_numbers()
+    done: list[pd.DataFrame] = []  # je Verein, fuer die Uebersicht "all"
 
-    print("Fliessweg + Asset ...")
-    asset = inundation_web.build_asset(
-        terrain,
-        river,
-        spill,
-        config.INUNDATION_VIEW,
-        gauge_zero_m_nhn=config.OVER_PNP_NHN_M,
-        drain_m_per_h=config.INUNDATION_DRAIN_M_PER_H,
-        flow_m_s=config.INUNDATION_FLOW_M_S,
-        soil=inundation_web.soil_params(),
-        area_bbox=config.OVERHAKEN_BBOX,
-        bldg=bldg,
-        labels=config.INUNDATION_MAP_LABELS,
-    )
-    if not args.no_photo:
-        photo = out / "overhaken_dop.jpg"
-        try:
-            inundation_web.fetch_dop(photo, config.INUNDATION_VIEW, config.DOP_YEAR)
-            asset["photo"] = {
-                "file": photo.name,
-                "credit": f"Luftbild DOP {config.DOP_YEAR} (c) LGV, dl-de/by-2.0",
-            }
-            print(f"-> {photo}")
-        except Exception as e:  # Luftbild ist optional
-            print(f"Hinweis: Luftbild nicht geladen ({e})")
-    p = inundation_web.write_asset(out / "overhaken.json", asset)
-    print(f"-> {p} ({p.stat().st_size / 1e3:.0f} kB)")
+    for key, verein in config.VEREINE.items():
+        print(f"{key} ...")
+        if verein["area"] is None:
+            bldg = pd.concat(done, ignore_index=True).drop(columns="nr")
+            bldg = buildings.number_buildings(bldg)
+        else:
+            bldg = buildings.add_spill(
+                buildings.select(all_bldg, verein["area"]), terrain, spill
+            )
+            bldg = buildings.number_buildings(
+                bldg[bldg["spill_m"] < config.VORLAND_MAX_SPILL_M]
+            )
+        if key == "overhaken":
+            bldg = buildings.label_parzellen(bldg, config.OVERHAKEN_PARZELLEN)
+            missing = set(config.OVERHAKEN_PARZELLEN) - set(bldg["alkis_id"])
+            if missing:
+                print(f"  Hinweis: Parzellen-Gebaeude fehlen in LoD2: {missing}")
+        elif verein["area"]:
+            bldg["parzelle"] = bldg["alkis_id"].map(osm).fillna("")
+        print(f"  {len(bldg)} Gebaeude, {(bldg['parzelle'] != '').sum()} mit Nummer")
+
+        done.append(bldg)
+        area_bbox = None
+        if verein["area"]:
+            xs, ys = zip(*verein["area"], strict=True)
+            area_bbox = (min(xs), min(ys), max(xs), max(ys))
+        step = verein.get("step", 2)
+        asset = inundation_web.build_asset(
+            terrain,
+            river,
+            spill,
+            verein["view"],
+            step=step,
+            gauge_zero_m_nhn=config.OVER_PNP_NHN_M,
+            drain_m_per_h=config.INUNDATION_DRAIN_M_PER_H,
+            flow_m_s=config.INUNDATION_FLOW_M_S,
+            soil=inundation_web.soil_params(),
+            area_bbox=area_bbox,
+            bldg=bldg,
+            labels=verein["labels"],
+        )
+        if not args.no_photo:
+            photo = out / f"{key}_dop.jpg"
+            try:
+                inundation_web.fetch_dop(
+                    photo, verein["view"], config.DOP_YEAR, m_per_px=step / 4
+                )
+                asset["photo"] = {
+                    "file": photo.name,
+                    "credit": f"Luftbild DOP {config.DOP_YEAR} (c) LGV, dl-de/by-2.0",
+                }
+                print(f"-> {photo}")
+            except Exception as e:  # Luftbild ist optional
+                print(f"Hinweis: Luftbild nicht geladen ({e})")
+        p = inundation_web.write_asset(out / f"{key}.json", asset)
+        print(f"-> {p} ({p.stat().st_size / 1e3:.0f} kB)")
 
 
 if __name__ == "__main__":

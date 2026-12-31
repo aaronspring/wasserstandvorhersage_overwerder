@@ -1,7 +1,10 @@
 """Netzfreie Tests fuer die Parzellen-Zuordnung der Overhaken-Gebaeude."""
 
+import json
 import os
+import re
 import sys
+from pathlib import Path
 
 import pandas as pd
 
@@ -63,6 +66,74 @@ def test_manual_buildings_closes_ring_at_utm_scale():
 def test_manual_buildings_are_labelled():
     for key in config.OVERHAKEN_MANUELLE_GEBAEUDE:
         assert key in config.OVERHAKEN_PARZELLEN
+
+
+def test_select_nimmt_nur_schwerpunkte_im_umriss():
+    df = pd.DataFrame({"alkis_id": ["in", "bbox"], "x": [1.0, 9.0], "y": [1.0, 9.0]})
+    dreieck = ((0, 0), (10, 0), (0, 10))
+    assert list(buildings.select(df, dreieck)["alkis_id"]) == ["in"]
+
+
+def test_vereine_assets_und_web_liste_passen_zusammen():
+    web = Path(__file__).resolve().parents[1] / "web"
+    keys = re.findall(
+        r'^    key: "([^"]+)"', (web / "src/vereine.ts").read_text(), re.M
+    )
+    assert keys == list(config.VEREINE)
+    assert keys[0] == "overhaken"  # Standard der Karte
+    seen: set[str] = set()
+    for key, v in config.VEREINE.items():
+        xmin, ymin, xmax, ymax = v["view"]
+        w, h = xmax - xmin, ymax - ymin
+        assert w / h == 540 / 420  # Layout steht beim Wechsel
+        asset = json.loads((web / f"public/{key}.json").read_text())
+        assert asset["extent"] == list(v["view"])
+        assert (web / "public" / asset["photo"]["file"]).exists()
+        xy = [[round(x - xmin, 1), round(y - ymin, 1)] for _, x, y in v["labels"]]
+        assert [lab[1:] for lab in asset["labels"]] == xy  # Asset aktuell
+        ids = {b["alkis_id"] for b in asset["buildings"]}
+        if key == "all":
+            assert ids == seen  # Uebersicht = Summe der Vereine
+            continue
+        assert ids and not ids & seen  # kein Gebaeude bei zwei Vereinen
+        seen |= ids
+        nummern = [b["parzelle"] for b in asset["buildings"] if b["parzelle"]]
+        assert len(nummern) == len(set(nummern)), key  # sonst Umriss falsch
+        for b in asset["buildings"]:  # ganz im Kartenausschnitt
+            assert all(0 <= x <= 540 and 0 <= y <= 420 for x, y in b["ring"])
+
+
+def test_gelaende_marke_je_verein():
+    """Gleicher Flaechenanteil erreicht wie in Overhaken bei dessen Marke."""
+    from matplotlib.path import Path as MplPath
+
+    from wasserstand_overwerder.inundation_web import decode
+
+    public = Path(__file__).resolve().parents[1] / "web/public"
+    src = (public.parent / "src/vereine.ts").read_text().split("VEREINE: Verein[]")[1]
+    marken = {
+        block.split('"')[0]: re.search(r"gelaendeCm: (\w+)", block)
+        for block in src.split('    key: "')[1:]
+    }
+
+    def spill_over_cm(key):  # Landzellen im Umriss, cm PNP am Pegel Over
+        a = json.loads((public / f"{key}.json").read_text())
+        spill = decode(a, "spill_cm").astype(float)
+        spill[spill == a["nodata"]] = np.inf
+        yy, xx = np.mgrid[: a["height"], : a["width"]] + 0.5
+        x = a["extent"][0] + xx * a["cell_m"]
+        y = a["extent"][3] - yy * a["cell_m"]
+        area = MplPath(np.asarray(config.VEREINE[key]["area"]))
+        inside = area.contains_points(np.c_[x.ravel(), y.ravel()])
+        land = inside.reshape(spill.shape) & (decode(a, "cls") == 0)
+        return spill[land] - config.OVER_PNP_NHN_M * 100
+
+    anteil = (spill_over_cm("overhaken") <= config.WASSER_AUF_GELAENDE_OVER_CM).mean()
+    assert marken.pop("overhaken") is None  # Marke aus data.json
+    assert marken.pop("all").group(1) == "null"
+    for key, marke in marken.items():
+        soll = np.sort(spill_over_cm(key))
+        assert abs(int(marke.group(1)) - soll[int(anteil * len(soll))]) <= 1, key
 
 
 def test_parse_lod2_reads_walls_and_roof(tmp_path):

@@ -102,16 +102,35 @@ body {
   color: var(--ink);
 }
 
-/* Am Titel und an der Kartenueberschrift: auf die Textmitte setzen. */
-.title-info,
-.map-info {
+/* Am Titel: auf die Textmitte setzen. */
+.title-info {
   vertical-align: -2px;
 }
 
-/* In der Vorhersage-Karte in der Button-Leiste (.chart-controls), deren Platz
-   ueber der Mondleiste ohnehin freigehalten ist. */
-.chart-info {
-  align-self: center;
+/* Kopfzeile beider Karten: Titel bzw. Vereinsauswahl, Info-Symbol in der Ecke. */
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.card-head h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.page-foot {
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+.page-foot a,
+.map-note a {
+  color: inherit;
 }
 
 .head h1 {
@@ -140,6 +159,7 @@ body {
 }
 
 .chart-card {
+  position: relative;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 14px;
@@ -155,16 +175,16 @@ body {
 }
 
 .chart-wrap {
-  position: relative;
   width: 100%;
   height: 100%;
   touch-action: pan-y;
 }
 
+/* In der Kopfzeile, links neben dem Info-Symbol (Bezug: .chart-card). */
 .chart-controls {
   position: absolute;
-  top: 4px;
-  right: 8px;
+  top: 10px;
+  right: 44px;
   z-index: 2;
   display: flex;
   gap: 6px;
@@ -216,11 +236,16 @@ body {
 
 /* Info-Box: naechste Tide-Scheitel (2x Hochwasser / 2x Niedrigwasser) unten rechts im Chart,
    oberhalb von X-Achse und Uebersichtsleiste. */
+.tide-info-pos {
+  box-sizing: border-box;
+  height: 100%;
+  padding: 0 12px 84px 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+}
+
 .tide-info {
-  position: absolute;
-  bottom: 84px;
-  right: 12px;
-  z-index: 2;
   padding: 3px 5px;
   background: color-mix(in srgb, var(--surface) 88%, transparent);
   border: 1px solid;
@@ -366,6 +391,25 @@ body {
   gap: 10px;
 }
 
+.map-verein {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.9rem;
+  text-overflow: ellipsis;
+}
+
+.map-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
 .map-head {
   display: flex;
   flex-wrap: wrap;
@@ -374,14 +418,8 @@ body {
   gap: 8px 20px;
 }
 
-.map-head h2 {
-  margin: 0;
-  font-size: 1rem;
-  font-weight: 650;
-}
-
 .map-when {
-  margin: 4px 0 0;
+  margin: 0;
   color: var(--secondary);
   font-size: 0.9rem;
   font-variant-numeric: tabular-nums;
@@ -420,20 +458,9 @@ body {
 }
 
 .map-stats {
-  display: flex;
-  gap: 18px;
-  margin: 0;
-  font-variant-numeric: tabular-nums;
-}
-
-.map-stats dt {
-  color: var(--muted);
-  font-size: 0.75rem;
-}
-
-.map-stats dd {
   margin: 0;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .muted {
@@ -568,7 +595,7 @@ body {
 
 @media (min-width: 1100px) {
   .chart-map {
-    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
     align-items: stretch;
   }
 
@@ -577,6 +604,7 @@ body {
     flex: 1 1 auto;
     height: auto;
     min-height: 320px;
+    contain: size; /* sonst haelt das Diagramm die Karte auf seiner alten Hoehe */
   }
 }
 
@@ -584,6 +612,19 @@ body {
   display: inline-flex;
   font-variant-numeric: tabular-nums; /* "1×"/"3× Höhe" gleich breit */
   gap: 4px;
+  flex: none;
+}
+
+/* Schmal: Stil-Knoepfe unter die Auswahl, Info-Symbol bleibt in der Ecke. */
+@media (max-width: 600px), (min-width: 1100px) and (max-width: 1300px) {
+  .map-card .card-head {
+    flex-wrap: wrap;
+  }
+
+  .map-card .map-styles {
+    order: 1;
+    width: 100%;
+  }
 }
 
 .map-styles .chart-btn.on {
