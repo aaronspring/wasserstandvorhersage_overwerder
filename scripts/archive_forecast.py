@@ -4,8 +4,8 @@
 Den Ordner schreibt ``export_web.py --archive-out``. Dazu kommt die Messung am
 Pegel St. Pauli, der als einziger kein Langzeitarchiv hat.
 
-    uv run python export_web.py --bias-correct --archive-out out/fcarchive
-    HF_TOKEN=... uv run --extra hf python archive_forecast.py out/fcarchive
+    uv run python scripts/export_web.py --bias-correct --archive-out out/fcarchive
+    HF_TOKEN=... uv run --extra hf python scripts/archive_forecast.py out/fcarchive
 """
 
 import argparse

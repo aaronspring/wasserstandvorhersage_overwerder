@@ -5,7 +5,7 @@ beide Dateien committen. Laedt die minuetliche Over-Reihe aus dem
 PEGELONLINE-Langzeitarchiv, ohne Hugging Face. Sturmnamen stehen in
 ``config.STURMFLUT_NAMEN``.
 
-    uv run python update_recent_surges.py
+    uv run python scripts/update_recent_surges.py
 """
 
 from __future__ import annotations

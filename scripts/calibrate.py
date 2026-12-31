@@ -5,7 +5,7 @@ Holt die letzten N Tage (max. 31) Wasserstaende von PEGELONLINE fuer
 Zollenspieker, Hamburg St. Pauli und Over und fittet Laufzeit, Gewichte
 und Offset. Ergebnis: params.json (+ Guetemasse auf stdout).
 
-    python calibrate.py --days 30 --out params.json
+    python scripts/calibrate.py --days 30 --out params.json
 """
 
 import argparse

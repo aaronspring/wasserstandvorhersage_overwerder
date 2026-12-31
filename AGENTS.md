@@ -2,8 +2,8 @@
 
 Wasserstandsvorhersage für **Overwerder** (Tideelbe, km 605,3): BSH-Vorhersagen
 der Pegel Zollenspieker (stromauf) und St. Pauli (stromab) werden zeitversetzt
-gewichtet interpoliert und am Messpegel Over kalibriert. CLIs liegen im
-Wurzelverzeichnis, Logik in `wasserstand_overwerder/`, das statische
+gewichtet interpoliert und am Messpegel Over kalibriert. CLIs liegen in
+`scripts/`, Logik in `wasserstand_overwerder/`, das statische
 React-Frontend in `web/`. `deploy.yml` erzeugt mehrmals täglich `data.json`,
 gleicht die Alarm-Issues ab, archiviert die Vorhersage und deployt nach GitHub Pages.
 
@@ -15,7 +15,7 @@ cd web && npm run build      # bei Änderungen unter web/ (Typecheck + Vite)
 ```
 
 Tests bleiben netzfrei. `gdi.bsh.de` und `pegelonline.wsv.de` sind in
-Remote-Sandboxes oft blockiert; `uv run python export_web.py --demo --out web/public`
+Remote-Sandboxes oft blockiert; `uv run python scripts/export_web.py --demo --out web/public`
 erzeugt eine synthetische `data.json` (mit `--demo-surge-cm 220` als Sturmflut).
 
 ## Fehler, die still falsche Ergebnisse liefern

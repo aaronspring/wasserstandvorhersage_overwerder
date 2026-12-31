@@ -49,9 +49,9 @@ BSH-/PEGELONLINE-Daten, baut das Frontend und deployt nach Pages. Lokal erzeugt
 
 ```bash
 # data.json einmal erzeugen (fuer lokalen Dev, kein Netz):
-uv run python export_web.py --demo --out web/public
+uv run python scripts/export_web.py --demo --out web/public
 # ... oder mit echten Daten (braucht Netz):
-uv run python export_web.py --out web/public
+uv run python scripts/export_web.py --out web/public
 
 cd web && npm install && npm run dev   # Dev-Server
 npm run build                          # Typecheck + Produktions-Build nach web/dist/
@@ -70,15 +70,15 @@ Umgebung (`pyproject.toml` + `uv.lock`).
 uv sync                       # Abhängigkeiten installieren (+ .venv anlegen)
 
 # Parameter (Tide-Laufzeit, Gewichte, Offset) an Pegel Over kalibrieren:
-uv run python calibrate.py --days 30 --out params.json
+uv run python scripts/calibrate.py --days 30 --out params.json
 
 # Vorhersage erzeugen (CSV + Plot in out/):
-uv run python forecast.py --params params.json --out out/ --bias-correct
+uv run python scripts/forecast.py --params params.json --out out/ --bias-correct
 ```
 
-Ohne `uv` funktioniert auch `pip install -e .` und dann `python forecast.py`.
+Ohne `uv` funktioniert auch `pip install -e .` und dann `python scripts/forecast.py`.
 Ohne `params.json` rechnet `forecast.py` mit entfernungsgewichteten Defaults.
-Falls sich die BSH-API-Struktur ändert: `uv run python forecast.py --explore`.
+Falls sich die BSH-API-Struktur ändert: `uv run python scripts/forecast.py --explore`.
 
 ## Tests & Lint
 

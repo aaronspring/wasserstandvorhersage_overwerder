@@ -14,7 +14,7 @@ dokumentiert. Dieser Client entdeckt die Struktur zur Laufzeit:
 3. Features der gewuenschten Station werden (serverseitig gefiltert, sonst
    seitenweise) geladen und zu einer Zeitreihe zusammengesetzt.
 
-Mit `python forecast.py --explore` laesst sich die API-Struktur ausgeben,
+Mit `python scripts/forecast.py --explore` laesst sich die API-Struktur ausgeben,
 falls die Heuristik angepasst werden muss (config.py).
 """
 
@@ -262,7 +262,7 @@ class BSHClient:
                 return out
         raise RuntimeError(
             f"Keine BSH-Vorhersage fuer '{station_key}' gefunden. "
-            f"Bitte `python forecast.py --explore` ausfuehren und "
+            f"Bitte `python scripts/forecast.py --explore` ausfuehren und "
             f"config.py anpassen. Fehler: {errors}"
         )
 

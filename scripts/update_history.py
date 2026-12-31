@@ -9,8 +9,8 @@ sauber ueber Jahreswechsel dank Vorjahr-Refresh).
 
 Voraussetzung: einmaliger voller Backfill via ``build_history.py --hf-repo``.
 
-    HF_TOKEN=... python update_history.py            # Default-Repo, 1 Vorjahr
-    HF_TOKEN=... python update_history.py --years-back 0   # nur laufendes Jahr
+    HF_TOKEN=... python scripts/update_history.py            # Default-Repo, 1 Vorjahr
+    HF_TOKEN=... python scripts/update_history.py --years-back 0   # nur laufendes Jahr
 """
 
 from __future__ import annotations

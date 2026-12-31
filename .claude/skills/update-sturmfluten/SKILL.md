@@ -11,7 +11,7 @@ das Skript lässt das Ereignis aus. Netz: `pegelonline.wsv.de`.
 ## 1. Letzte 5 (immer)
 
 ```bash
-uv run python update_recent_surges.py
+uv run python scripts/update_recent_surges.py
 ```
 
 Schreibt die Tabelle in `docs/LETZTE_STURMFLUTEN.md` und `recent` in
@@ -43,9 +43,9 @@ alle Stellen angleichen:
    ist bis zu einem Monat alt:
 
    ```bash
-   uv run python build_history.py --start 2000-01-01 --end <morgen> \
+   uv run python scripts/build_history.py --start 2000-01-01 --end <morgen> \
        --stations over --out out/history
-   uv run python export_surge_events.py --data out/history
+   uv run python scripts/export_surge_events.py --data out/history
    ```
 
    `recent` bleibt dabei erhalten.
@@ -54,7 +54,7 @@ alle Stellen angleichen:
 
 ```bash
 uv run pytest && uv run ruff check . && uv run ruff format --check .
-uv run python export_web.py --demo --out web/public
+uv run python scripts/export_web.py --demo --out web/public
 cd web && npm ci && npm run build && npx vite preview
 ```
 

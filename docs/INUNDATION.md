@@ -352,13 +352,13 @@ Nur nötig, wenn sich Ausschnitt oder Parameter in `config.py` ändern
 
 ```bash
 uv sync --extra gelaende
-uv run python inundation.py            # einige Minuten, erster Lauf lädt ~35 MB Kacheln
-uv run python inundation.py --no-photo # ohne Luftbild-Download
+uv run python scripts/inundation.py            # einige Minuten, erster Lauf lädt ~35 MB Kacheln
+uv run python scripts/inundation.py --no-photo # ohne Luftbild-Download
 ```
 
 Zum lokalen Testen mit Sturmflut:
 
 ```bash
-uv run python export_web.py --demo --demo-surge-cm 220 --out web/public
+uv run python scripts/export_web.py --demo --demo-surge-cm 220 --out web/public
 cd web && npm run dev
 ```

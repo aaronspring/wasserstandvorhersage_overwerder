@@ -42,7 +42,7 @@ Karte hält an bzw. spielt weiter).
 Nach einer neuen Sturmflut, frühestens 12 h nach dem Scheitel:
 
 ```bash
-uv run python update_recent_surges.py
+uv run python scripts/update_recent_surges.py
 ```
 
 Das Skript schreibt die Tabelle oben und die Kurven in

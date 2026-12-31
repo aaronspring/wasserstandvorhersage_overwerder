@@ -68,8 +68,8 @@ wasserstand_overwerder/
   bsh.py                          ← BSH-Vorhersagen (OGC API, Discovery + --explore)
   model.py                        ← Interpolation, Kalibrierung, Metriken
   plot.py                         ← Ergebnis-Plot (matplotlib)
-calibrate.py                      ← CLI: Parameter aus Beobachtungen fitten → params.json
-forecast.py                       ← CLI: Vorhersage erzeugen → CSV + PNG
+scripts/calibrate.py              ← CLI: Parameter aus Beobachtungen fitten → params.json
+scripts/forecast.py               ← CLI: Vorhersage erzeugen → CSV + PNG
 tests/test_model.py               ← Synthetik-Test (M2-Tide): Kalibrierung findet
                                     bekannte Parameter wieder
 ```
@@ -80,15 +80,15 @@ tests/test_model.py               ← Synthetik-Test (M2-Tide): Kalibrierung fin
 pip install -r requirements.txt
 
 # 1) einmalig (und gelegentlich neu): Parameter an Pegel Over kalibrieren
-python calibrate.py --days 30 --out params.json
+python scripts/calibrate.py --days 30 --out params.json
 
 # 2) Vorhersage erzeugen
-python forecast.py --params params.json --out out/
+python scripts/forecast.py --params params.json --out out/
 #    → out/overwerder_forecast.csv  (UTC + Lokalzeit, cm über PNP, m über NHN)
 #    → out/overwerder_forecast.png
 
 # BSH-API-Struktur ansehen (falls sich Feldnamen ändern):
-python forecast.py --explore
+python scripts/forecast.py --explore
 ```
 
 ## Annahmen & Grenzen

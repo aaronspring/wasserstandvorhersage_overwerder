@@ -13,11 +13,11 @@ Fuer das laufende monatliche Update NICHT dieses Skript nehmen, sondern
 Beispiele:
 
     # Kleiner Testzeitraum -> out/history/ (year=YYYY/...)
-    python build_history.py --start 2000-01-01 --end 2000-01-08 \
+    python scripts/build_history.py --start 2000-01-01 --end 2000-01-08 \
         --stations over zollenspieker
 
     # Voller Backfill + Upload zu Hugging Face (spiegelt das Repo komplett)
-    HF_TOKEN=... python build_history.py --start 2000-01-01 --end 2026-07-01 \
+    HF_TOKEN=... python scripts/build_history.py --start 2000-01-01 --end 2026-07-01 \
         --stations over zollenspieker --hf-repo
 """
 
