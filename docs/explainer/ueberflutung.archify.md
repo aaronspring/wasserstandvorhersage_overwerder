@@ -85,7 +85,7 @@ Ein Klick im Diagramm auf die Linie **Wasser auf Gelände**, eine **Sturmflut-St
 
 - Gezeigt wird der Scheitel ±12 h in 10-Minuten-Schritten, etwa 15 s je Durchlauf, dann von vorn.
 - Das Diagramm zeigt statt Messung und Vorhersage die Messkurve des Ereignisses mit den drei Sturmflut-Stufen; eine senkrechte Linie markiert den Zeitpunkt der Karte, „jetzt" entfällt.
-- Ein Klick auf die Karte oder **Anhalten** stoppt die Animation, ein weiterer Klick spielt weiter. **Zurück zur Vorhersage** beendet sie und stellt Diagramm, Legende und Karte wie beim Start der App wieder her.
+- Ein Klick auf die Karte oder **Anhalten** stoppt die Animation, ein weiterer Klick spielt weiter. Ein Klick in die Kurve springt zu diesem Zeitpunkt und hält an, der nächste Klick spielt ab dort weiter. **Zurück zur Vorhersage** beendet sie und stellt Diagramm, Legende und Karte wie beim Start der App wieder her.
 - Die Kurve beginnt 72 h vor dem Scheitel, damit Vortiden, Bodenspeicher und Stauwasser schon stimmen, wenn die Animation einsetzt.
 
 Je Schwelle steht ein benannter Sturm, dessen Scheitel am Pegel Over knapp über der Schwelle lag.[](source:events)

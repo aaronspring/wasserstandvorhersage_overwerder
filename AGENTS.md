@@ -232,7 +232,8 @@ cd web && npm run dev                    # Frontend lokal (data.json vorher erze
   Klick auf eine Top-10-, Gelaende- oder Sturmflut-Stufen-Linie im Chart setzt
   `cursor.scenario` -> Flut-Modus: Karte animiert die gemessene Over-Kurve
   (Scheitel +-12 h, 10-min-Schritte, ~15 s, Schleife; Klick auf die Karte oder
-  "Anhalten" haelt an), der Chart zeigt statt Messung/Vorhersage diese Kurve mit
+  "Anhalten" haelt an; Klick in die Kurve (`cursor.pinned`) springt dorthin und
+  haelt an, weiterer Klick loest und spielt ab dort weiter), der Chart zeigt statt Messung/Vorhersage diese Kurve mit
   senkrechter Linie beim Animationszeitpunkt (`cursor.anim`) statt "jetzt".
   Daten: `web/public/surge_events.json` (eingecheckt, `export_surge_events.py`,
   Extra `hf`; geteilt ueber `web/src/events.ts`): `events` = alle Top-10

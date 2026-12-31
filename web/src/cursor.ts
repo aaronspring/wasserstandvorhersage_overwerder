@@ -44,6 +44,9 @@ const listeners = new Set<() => void>();
 
 export function setCursor(patch: Partial<Cursor>): void {
   const next = { ...state, ...patch };
+  // Die Ablese-Linie gehoert zum alten Zeitraum: beim Szenario-Wechsel im selben
+  // Schritt loesen, sonst zeigt die Karte kurz die alte Zeit auf der neuen Kurve.
+  if (!sameScenario(next.scenario, state.scenario)) next.pinned = null;
   if (
     next.hover === state.hover &&
     next.pinned === state.pinned &&
@@ -82,10 +85,15 @@ export function useScenario(): Scenario | null {
   return useSyncExternalStore(subscribe, () => state.scenario);
 }
 
-/** Nur der Animationszeitpunkt (Chart-Linie im Flut-Modus). */
 // Link mit anderem #flut=... in einem schon offenen Tab: ohne Reload nachziehen.
 window.addEventListener("hashchange", () => setCursor({ scenario: fromHash() }));
 
+/** Nur die fixierte Ablese-Linie. */
+export function usePinned(): number | null {
+  return useSyncExternalStore(subscribe, () => state.pinned);
+}
+
+/** Nur der Animationszeitpunkt (Chart-Linie im Flut-Modus). */
 export function useAnim(): number | null {
   return useSyncExternalStore(subscribe, () => state.anim);
 }

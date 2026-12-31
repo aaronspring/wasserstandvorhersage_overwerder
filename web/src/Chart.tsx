@@ -27,6 +27,7 @@ import {
   setCursor,
   toggleScenario,
   useAnim,
+  usePinned,
   useScenario,
   type Scenario,
 } from "./cursor";
@@ -227,7 +228,9 @@ export default function Chart({
   const [selLeft, setSelLeft] = useState<number | null>(null);
   const [selRight, setSelRight] = useState<number | null>(null);
   // Angeklickter Zeitpunkt: fixiert eine Ablese-Linie mit Werten je Serie.
-  const [pinned, setPinned] = useState<number | null>(null);
+  // Liegt im Cursor-Store, damit auch die Karte sie loesen kann (Abspielen).
+  const pinned = usePinned();
+  const setPinned = (t: number | null) => setCursor({ pinned: t });
   // Aktive Sturmflut-Linie (Ereignis/Szenario der Karte) hervorheben.
   const scenario = useScenario();
   const events = useEvents();
@@ -248,8 +251,6 @@ export default function Chart({
     pointerType.current = e.pointerType;
     if (e.pointerType !== "mouse") setCursor({ hover: null });
   };
-  // Fixierte Ablese-Linie auch fuer die Overhaken-Karte bereitstellen.
-  useEffect(() => setCursor({ pinned }), [pinned]);
 
   // „jetzt" = echte Uhrzeit im Browser des Nutzers, nicht der Build-Zeitpunkt
   // aus data.json (data.now). Die Seite ist zwar statisch (GitHub Pages), aber
@@ -506,7 +507,7 @@ export default function Chart({
       } else {
         // getippt (oder minimal verrutscht) -> Ablese-Linie setzen; ist schon
         // eine gesetzt, loest jeder weitere Klick sie wieder (Zeitpunkt offen).
-        setPinned((prev) => (prev != null ? null : a));
+        setPinned(pinned != null ? null : a);
       }
     }
     setSelLeft(null);
