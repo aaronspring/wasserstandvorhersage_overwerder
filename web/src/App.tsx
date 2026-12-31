@@ -327,9 +327,14 @@ export default function App() {
             PEGELONLINE
           </a>{" "}
           (WSV). Interpolation
-              Zollenspieker ↔ St. Pauli auf Overwerder, kalibriert am Pegel Over. Keine
-              amtliche Sturmflutwarnung.
+              Zollenspieker ↔ St. Pauli auf Overwerder, kalibriert am Pegel Over.
             </details>
+          )}
+          {data && (
+            <p className="chart-foot">
+              Privates Hobbyprojekt, mit KI gebaut · ohne Gewähr · keine amtliche
+              Sturmflutwarnung
+            </p>
           )}
         </main>
 
