@@ -69,7 +69,6 @@ def plot_forecast(
     obs_over: pd.Series | None,
     out_png: str,
     now: pd.Timestamp | None = None,
-    show_surges: bool = True,
 ) -> None:
     fig, ax = plt.subplots(figsize=(11, 5.5), dpi=150)
 
@@ -133,7 +132,7 @@ def plot_forecast(
         if cm <= data_max + SURGE_PROXIMITY_CM
     ]
 
-    if show_surges and surges:
+    if surges:
         # nach Hoehe sortiert; Labels mit Mindestabstand entzerren (dicht
         # beieinanderliegende Marken wie #3/#5 wuerden sich sonst ueberlagern).
         label_gap_cm = 26
