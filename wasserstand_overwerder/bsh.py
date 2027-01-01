@@ -25,10 +25,14 @@ import re
 import numpy as np
 import pandas as pd
 import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util import Retry
 
 from .config import (
+    BSH_BACKOFF_S,
     BSH_BASE,
     BSH_DATUM_OFFSET_CM,
+    BSH_RETRIES,
     BSH_RUN_TIME_KEYS,
     BSH_STATION_PATTERNS,
     HTTP_TIMEOUT,
@@ -79,6 +83,14 @@ class BSHClient:
     def __init__(self, base: str = BSH_BASE):
         self.base = base.rstrip("/")
         self.session = requests.Session()
+        retry = Retry(
+            total=BSH_RETRIES,
+            backoff_factor=BSH_BACKOFF_S,
+            status_forcelist=(500, 502, 503, 504),
+            raise_on_status=False,  # Fehler mit Status und URL aus raise_for_status
+        )
+        for scheme in ("https://", "http://"):
+            self.session.mount(scheme, HTTPAdapter(max_retries=retry))
         self._cache: dict[tuple, dict] = {}  # ~6 MB je Abruf, mehrfach gelesen
         self.session.headers["User-Agent"] = USER_AGENT
 

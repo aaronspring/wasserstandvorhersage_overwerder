@@ -14,11 +14,15 @@ Strings, Vorhersagefeld `automated_curve_forecast` nur in der Zukunft,
 
 import os
 import sys
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
+import requests
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
+from wasserstand_overwerder import bsh
 from wasserstand_overwerder.bsh import BSHClient
 
 
@@ -186,6 +190,35 @@ def test_as_float_handles_strings():
     assert BSHClient._as_float(True) is None
     assert BSHClient._as_float("Wasserstandsvorhersage") is None
     assert BSHClient._as_float(None) is None
+
+
+@pytest.mark.parametrize("failures, ok", [(2, True), (99, False)])
+def test_retries_on_502(monkeypatch, failures, ok):
+    """Lokaler Server antwortet erst mit 502 (so am 31.12.2026 im Deploy)."""
+    calls = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            calls.append(self.path)
+            self.send_response(502 if len(calls) <= failures else 200)
+            self.end_headers()
+            self.wfile.write(b'{"collections": [{"id": "a"}]}')
+
+        def log_message(self, *args):
+            pass
+
+    monkeypatch.setattr(bsh, "BSH_BACKOFF_S", 0)
+    with HTTPServer(("127.0.0.1", 0), Handler) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        client = BSHClient(f"http://127.0.0.1:{server.server_port}")
+        client.session.trust_env = False  # kein Proxy
+        if ok:
+            assert client.collections() == [{"id": "a"}]
+        else:
+            with pytest.raises(requests.HTTPError, match="502"):
+                client.collections()
+        server.shutdown()
+    assert len(calls) == (failures + 1 if ok else bsh.BSH_RETRIES + 1)
 
 
 if __name__ == "__main__":
