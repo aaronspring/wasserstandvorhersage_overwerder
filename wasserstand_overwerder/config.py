@@ -187,6 +187,10 @@ SURGE_EVENT_BEFORE_H = 72
 SURGE_EVENT_AFTER_H = 12
 
 HTTP_TIMEOUT = 30  # Sekunden
+# BSH-Abruf bei Verbindungsfehler oder 5xx wiederholen: sofort, dann nach 10, 20, 40
+# und 80 s. Ohne BSH-Kurve bricht der Deploy ab, samt Ueberflutungs-Alarm.
+BSH_RETRIES = 5
+BSH_BACKOFF_S = 5
 USER_AGENT = "wasserstandvorhersage-overwerder/0.1 (github.com/aaronspring)"
 
 # --- Gelaende / Ueberflutungs-Zeitpunkte (inundation.py) --------------------

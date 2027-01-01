@@ -25,6 +25,8 @@ treffen kann, gehört nach `AGENTS.md`.
 - Collection- und Feldnamen sind undokumentiert, `bsh.py` erkennt sie heuristisch.
   Bei Schema-Änderungen `forecast.py --explore` nutzen und `BSH_STATION_PATTERNS` /
   `BSH_DATUM_OFFSET_CM` in `config.py` anpassen, keine Namen fest verdrahten.
+- Die API antwortet gelegentlich mit 502 (31.12.2026: Deploy und Alarm fielen aus).
+  `BSHClient` wiederholt deshalb bei 5xx und Verbindungsfehlern (`BSH_RETRIES`).
 
 ## Pegel-Archiv und Hugging Face
 
