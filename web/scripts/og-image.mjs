@@ -1,7 +1,7 @@
 // Erzeugt die Social-Preview-Bilder web/public/og-image.jpg (1200x630, og:image) und
 // docs/github-social-preview.jpg (1280x640, von Hand unter Settings -> Social preview hochladen).
 //
-// Rendert die Overhaken-Karte der laufenden App im Flut-Modus (typische
+// Rendert die 3D-Karte von Overhaken der laufenden App im Flut-Modus (typische
 // Sturmflut 2024-Jitka), haelt die Animation am Scheitel an und zeigt daneben
 // die gemessene Ganglinie desselben Ereignisses mit Linie beim Kartenzeitpunkt. Einmalig bzw. bei Design-Aenderung
 // ausfuehren, das Ergebnis ist eingecheckt:
@@ -32,45 +32,60 @@ const peak = Date.parse(ev.peak);
 const at = peak + OFFSET_MIN * 60e3;
 const TZ = { timeZone: "Europe/Berlin" };
 const fmt = (ms, o) => new Intl.DateTimeFormat("de-DE", { ...TZ, ...o }).format(ms);
-// So beschriftet die App die Zeitlinie im Flut-Modus (format.ts, fmtDateTime).
-const label = fmt(at, { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+// So beschriftet die App den Zeitpunkt ueber der Karte (format.ts, fmtDateYear).
+const label = fmt(at, { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }).replace(",", "");
 
-const browser = await chromium.launch();
-const page = await browser.newPage({ viewport: { width: 900, height: 1400 }, deviceScaleFactor: 2 });
+// SwiftShader: WebGL ohne GPU, sonst faellt die App auf die 2D-Karte zurueck.
+const browser = await chromium.launch({
+  args: ["--enable-unsafe-swiftshader", "--use-gl=angle", "--use-angle=swiftshader"],
+});
+const page = await browser.newPage({ viewport: { width: 1300, height: 900 }, deviceScaleFactor: 2 });
+// Parzellen-Nummern und Ortsschilder sind im kleinen Vorschaubild nur Rauschen
+// (in 3D Teil der Szene, daher schon aus dem Asset nehmen).
+await page.route("**/overhaken.json", async (route) => {
+  const json = await (await route.fetch()).json();
+  for (const b of json.buildings) delete b.parzelle;
+  json.labels = [];
+  await route.fulfill({ json });
+});
 // Typische Ereignisse erreicht die App ueber ihre Stufe (#flut=sturmflut), Top-10 per Name.
 const slug = (x) => x.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/\s+/g, "-");
 await page.goto(`${APP}#flut=${slug(ev.stufe ?? EVENT)}`);
-await page.waitForSelector(".map-layers canvas");
-// Bedienelemente und Parzellen-Nummern sind im kleinen Vorschaubild nur Rauschen.
-await page.addStyleTag({
-  content: ".map-zoom,.map-badge,.map-parzelle{display:none!important}",
-});
-
-// Animationszeitpunkt = Beschriftung der Zeitlinie im Chart.
-const shown = () =>
-  page.$$eval("svg text", (ts) =>
-    ts.map((t) => t.textContent).find((x) => /^\d\d\.\d\d\.\d{4}, \d\d:\d\d$/.test(x ?? "")),
-  );
-const frame = page.locator(".map-layers").locator("..");
-// Bis die Animation genau "at" zeigt, dann per Klick auf die Karte anhalten. Ein
-// Schritt dauert ~0,1 s; verpasst der Klick ihn, weiterlaufen lassen und neu versuchen.
-for (let tries = 0; (await shown()) !== label; tries++) {
-  if (tries > 5) throw new Error(`Zeitpunkt ${label} nicht getroffen`);
-  await page.waitForFunction(
-    (l) => [...document.querySelectorAll("svg text")].some((t) => t.textContent === l),
-    label,
-    { polling: 10, timeout: 30_000 },
-  );
-  await frame.click(); // anhalten
-  if ((await shown()) !== label) await frame.click(); // weiterlaufen lassen
-}
-// "Priel" laege unter der Ganglinien-Karte, "Elbe" schiene durch den Verlauf hinterm Titel.
-await page.$$eval(".map-label", (ts) =>
-  ts.forEach((t) => ["Priel", "Elbe"].includes(t.textContent ?? "") && t.remove()),
+await page.waitForSelector(".map-3d canvas");
+// Animation genau bei "at" anhalten: im Browser beobachten, von aussen waere der Klick zu spaet.
+await page.evaluate(
+  (l) =>
+    new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(`Zeitpunkt ${l} nicht getroffen`)), 30_000);
+      const check = () => {
+        if (!document.querySelector(".map-when").textContent.includes(l)) return;
+        document.querySelector(".play-btn").click();
+        clearTimeout(timer);
+        seen.disconnect();
+        resolve();
+      };
+      const seen = new MutationObserver(check);
+      seen.observe(document.body, { subtree: true, childList: true, characterData: true });
+      check();
+    }),
+  label,
 );
-await page.mouse.move(0, 0); // kein Hover-Tooltip im Bild
-await page.waitForTimeout(300);
-const map = (await frame.screenshot()).toString("base64");
+// Karte auf Bildgroesse ziehen, ohne Bedienelemente.
+const [MW, MH] = [760, 630];
+await page.addStyleTag({
+  content: `.map-zoom,.map-badge,.map-probe{display:none!important}
+    .map-frame-3d{position:fixed!important;inset:0 auto auto 0;width:${MW}px!important;
+      height:${MH}px!important;aspect-ratio:auto!important;border-radius:0!important;z-index:9999}`,
+});
+await page.waitForTimeout(800);
+// Rechts ziehen verschiebt: Huetten nach oben, ueber die Ganglinien-Karte.
+await page.mouse.move(MW / 2, MH / 2);
+await page.mouse.down({ button: "right" });
+await page.mouse.move(MW / 2 - 40, MH / 2 - 50, { steps: 3 });
+await page.mouse.up({ button: "right" });
+await page.mouse.move(1290, 890); // kein Hover-Tooltip im Bild
+await page.waitForTimeout(1500);
+const map = (await page.screenshot({ clip: { x: 0, y: 0, width: MW, height: MH } })).toString("base64");
 
 // Ganglinie desselben Ereignisses am Pegel Over (Scheitel +-12 h wie die Animation),
 // senkrechte Linie beim Kartenzeitpunkt, Gelaende- und Sturmflut-Marke.
@@ -79,9 +94,9 @@ const sturmflut = data.sturmflut_lines.find((l) => l.stufe === "Sturmflut").cm;
 const t0 = peak - 12 * 3600e3;
 const t1 = peak + 12 * 3600e3;
 const pts = ev.series.map(([t, v]) => [Date.parse(t), v]).filter(([t, v]) => v != null && t >= t0 && t <= t1);
-const [CW, CH, PAD] = [360, 150, 8];
+const [CW, CH, PAD] = [469, 150, 8];
 const vs = pts.map(([, v]) => v);
-const [y0, y1] = [Math.min(...vs) - 20, Math.max(...vs, sturmflut) + 20];
+const [y0, y1] = [Math.min(...vs) - 20, Math.max(...vs, sturmflut) + 50];
 const sx = (t) => ((t - t0) / (t1 - t0)) * CW;
 const sy = (v) => PAD + (1 - (v - y0) / (y1 - y0)) * (CH - 2 * PAD);
 const curve = pts.map(([t, v], i) => `${i ? "L" : "M"}${sx(t).toFixed(1)},${sy(v).toFixed(1)}`).join("");
@@ -96,7 +111,7 @@ const chart = `<svg width="${CW}" height="${CH}" viewBox="0 0 ${CW} ${CH}">
   <line x1="${sx(at)}" x2="${sx(at)}" y1="${sy(atV) + 8}" y2="${CH}" stroke="#94a3b8" stroke-width="1.5"/>
   <path d="${curve}" fill="none" stroke="#1d8fe1" stroke-width="3"/>
   <circle cx="${sx(at)}" cy="${sy(atV)}" r="5.5" fill="#1d8fe1" stroke="#fff" stroke-width="2"/>
-  <text x="${sx(at) + 10}" y="${sy(atV) + 5}" fill="#0b2540" font-size="13" font-weight="700">${Math.round(atV)} cm</text>
+  <text x="${sx(at)}" y="${sy(atV) - 10}" text-anchor="middle" fill="#0b2540" font-size="13" font-weight="700">${Math.round(atV)} cm</text>
   <text x="${sx(at) + 5}" y="${CH - 4}" fill="#64748b" font-size="13">${fmt(at, { hour: "2-digit", minute: "2-digit" })} Uhr</text>
 </svg>`;
 const title = `Sturmflut ${fmt(peak, { day: "2-digit", month: "2-digit", year: "numeric" })} (${EVENT.split("-")[1]})`;
