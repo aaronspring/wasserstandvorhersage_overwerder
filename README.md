@@ -26,15 +26,17 @@ Plan und Methodik: [PLAN_MWP.md](PLAN_MWP.md)
 
 **Pegel-Archiv (Hugging Face Dataset):** <https://huggingface.co/datasets/aaronspring/elbe-pegel-over-zollenspieker-minutely-since-2000>
 
-![Screenshot der Web-App: Wasserstandsvorhersage Overwerder mit Tidekurven von Overwerder, Over, Zollenspieker und St. Pauli](docs/screenshot.png)
+![Screenshot der Web-App vom 2. Januar 2027: links die Tidekurven von Overwerder, Over, Zollenspieker und St. Pauli mit den nächsten Scheiteln, rechts die 3D-Karte von Overhaken mit Hütten, Elbe und Priel](docs/screenshot.png)
 
-**Sturmflut auf der Overhaken-Karte:** Fährt man mit der Maus über das
-Diagramm, zeigt die Karte rechts die berechnete Wassertiefe zum gewählten
-Zeitpunkt. Die Animation zeigt die Sturmflut vom **22.12.2023** ([2023-Zoltan in der Web-App abspielen](https://aaronspring.github.io/wasserstandvorhersage_overwerder/#flut=2023-zoltan),
-Scheitel 1061 cm über PNP am Pegel Over, ≈ NHN +5,6 m) mit der gemessenen Kurve
-aus `web/public/surge_events.json`: Auflaufen über die Gelände-Marke,
-Überflutung der Kolonie bis zum Deich, Ablaufen und zurückbleibendes Stauwasser
-in den Senken.
+Links steht die Vorhersage, rechts eine 3D-Karte mit der berechneten Wassertiefe zum
+gewählten Zeitpunkt (Maus übers Diagramm, sonst „jetzt“). Über der Karte lässt sich der
+Verein auswählen.
+
+**Sturmflut auf der Karte:** Die Animation zeigt die Sturmflut vom **22.12.2023**
+([2023-Zoltan in der Web-App abspielen](https://aaronspring.github.io/wasserstandvorhersage_overwerder/#flut=2023-zoltan),
+Scheitel 1061 cm über PNP am Pegel Over, ≈ NHN +5,5 m) mit der gemessenen Kurve
+aus `web/public/surge_events.json`: Das Wasser läuft über die Gelände-Marke auf,
+überflutet die Kolonie, läuft ab und bleibt in den Senken stehen.
 
 Ein Klick auf eine Top-10-, Gelände- oder Sturmflut-Stufen-Linie im Diagramm
 spielt ein echtes Ereignis so ab (Klick auf die Karte hält an). Alle zehn
@@ -42,7 +44,7 @@ höchsten Sturmfluten seit 2000 mit Direktlinks:
 [`docs/TOP_10_STURMFLUTEN.md`](docs/TOP_10_STURMFLUTEN.md), die letzten fünf:
 [`docs/LETZTE_STURMFLUTEN.md`](docs/LETZTE_STURMFLUTEN.md).
 
-![Animation: Sturmflut vom 22.12.2023 in der Web-App, links die Tidekurve mit wanderndem Zeitpunkt, rechts die Overhaken-Karte mit steigendem und wieder fallendem Wasser](docs/sturmflut_overhaken.gif)
+![Animation: Sturmflut vom 22.12.2023 in der Web-App, links die Tidekurve mit wanderndem Zeitpunkt, rechts die 3D-Karte von Overhaken mit steigendem und wieder fallendem Wasser](docs/sturmflut_overhaken.gif)
 
 ## Web-App (React-Frontend)
 
