@@ -26,11 +26,12 @@ Plan und Methodik: [PLAN_MWP.md](PLAN_MWP.md)
 
 **Pegel-Archiv (Hugging Face Dataset):** <https://huggingface.co/datasets/aaronspring/elbe-pegel-over-zollenspieker-minutely-since-2000>
 
-![Screenshot der Web-App vom 2. Januar 2027: links die Tidekurven von Overwerder, Over, Zollenspieker und St. Pauli mit den nächsten Scheiteln, rechts die 3D-Karte von Overhaken mit Hütten, Elbe und Priel](docs/screenshot.png)
+![Screenshot der Web-App vom 2. Januar 2027: links die Tidekurven von Overwerder, Over, Zollenspieker und St. Pauli mit den nächsten Scheiteln, rechts die schräg von der Seite gezeigte 3D-Karte mit den nummerierten Hütten von Overhaken](docs/screenshot.png)
 
 Links steht die Vorhersage, rechts eine 3D-Karte mit der berechneten Wassertiefe zum
-gewählten Zeitpunkt (Maus übers Diagramm, sonst „jetzt“). Über der Karte lässt sich der
-Verein auswählen.
+gewählten Zeitpunkt (Maus übers Diagramm, sonst „jetzt“). Die Karte startet fast von oben;
+ziehen dreht und kippt sie, bis die Hütten wie hier von der Seite zu sehen sind. Über der
+Karte lässt sich der Verein auswählen.
 
 **Sturmflut auf der Karte:** Die Animation zeigt die Sturmflut vom **22.12.2023**
 ([2023-Zoltan in der Web-App abspielen](https://aaronspring.github.io/wasserstandvorhersage_overwerder/#flut=2023-zoltan),
@@ -44,7 +45,7 @@ höchsten Sturmfluten seit 2000 mit Direktlinks:
 [`docs/TOP_10_STURMFLUTEN.md`](docs/TOP_10_STURMFLUTEN.md), die letzten fünf:
 [`docs/LETZTE_STURMFLUTEN.md`](docs/LETZTE_STURMFLUTEN.md).
 
-![Animation: Sturmflut vom 22.12.2023 in der Web-App, links die Tidekurve mit wanderndem Zeitpunkt, rechts die 3D-Karte von Overhaken mit steigendem und wieder fallendem Wasser](docs/sturmflut_overhaken.gif)
+![Animation: Sturmflut vom 22.12.2023 in der Web-App, links die Tidekurve mit wanderndem Zeitpunkt, rechts das Wasser, das auf der 3D-Karte zwischen den Hütten steigt und wieder fällt](docs/sturmflut_overhaken.gif)
 
 ## Web-App (React-Frontend)
 
